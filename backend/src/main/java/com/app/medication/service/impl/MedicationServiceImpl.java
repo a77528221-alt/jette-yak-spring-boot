@@ -35,7 +35,7 @@ public class MedicationServiceImpl implements MedicationService {
 	/*
 	 * 테스트 데이터 10건을 하나의 트랜잭션으로 처리
 	 */
-	@Transactional
+	@Transactional("jdbcTransactionManager")
 	@Override
 	public int syncPermitTest() {
 

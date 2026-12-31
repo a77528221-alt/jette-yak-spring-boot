@@ -28,6 +28,7 @@ import com.app.mapper.UserMapper;
 import com.app.prescription.dao.PrescriptionDAO;
 import com.app.prescription.dto.PrescriptionDTO;
 import com.app.prescription.dto.PrescriptionItemDTO;
+import com.app.schedule.Schedule;
 
 /** 모의 DAO와 메모리 트랜잭션만 사용하며 DB에 연결하지 않음 */
 public class ScheduleDeletionCheck {
@@ -195,8 +196,11 @@ public class ScheduleDeletionCheck {
         String pause=config.getMappedStatement("schedule.pausePrescriptionItems").getBoundSql(Map.of("userId",11L,"prescriptionId",5L)).getSql().replaceAll("\\s+"," ");
         check(pause.contains("MERGE INTO medication_use_states")&&pause.contains("p.user_id = ? AND p.prescription_id = ?"),"pause persists only owned prescription item states");
         check(pause.contains("'P:' || CAST(i.item_id AS TEXT)")&&pause.contains("SET use_status = 'PAUSED'"),"existing P:item registration convention is reused");
-        String cancel=config.getMappedStatement("schedule.cancelPrescriptionSchedule").getBoundSql(1L).getSql();
-        check(cancel.contains("alarm_enabled = -1")&&cancel.contains("prescription_id IS NOT NULL"),"single prescription deletion leaves a cancellation marker");
+        var entity=new Schedule(11L,LocalDate.parse(DATE).atTime(8,0),1);
+        entity.take(LocalDate.parse(DATE).atTime(8,5));
+        check(!entity.cancel()&&!entity.isCancelled(),"only prescription schedules can be cancelled");
+        entity.connect(null,5L,null,null);
+        check(entity.cancel()&&entity.isCancelled()&&entity.getTakenAt()==null,"single prescription deletion leaves a cancellation marker");
         String summary=config.getMappedStatement("schedule.selectMonthlyScheduleSummary").getBoundSql(Map.of("userId",11L,"yearMonth","2026-10")).getSql();
         check(summary.contains("state.use_status != 'ACTIVE'")&&summary.contains("COALESCE(s.alarm_enabled, 1) != -1"),"monthly summary excludes paused prescriptions and cancellation rows");
         String inactive=config.getMappedStatement("schedule.selectInactivePrescriptionItemIds").getBoundSql(11L).getSql();

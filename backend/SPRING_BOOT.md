@@ -1,6 +1,6 @@
-# Spring Boot · PostgreSQL 전환 정리
+# Spring Boot · PostgreSQL · JPA 전환 정리
 
-4인 팀 프로젝트 제때약의 백엔드를 개인이 Spring Boot와 PostgreSQL로 전환한 버전입니다.
+4인 팀 프로젝트 제때약의 백엔드를 개인이 Spring Boot, PostgreSQL, JPA(캘린더)로 전환한 버전입니다.
 
 ## 실행
 
@@ -28,7 +28,7 @@
 | `WEB-INF/mybatis` | `src/main/resources/mybatis` |
 | `main.jsp` | `static/main.html` |
 
-API 주소와 MyBatis는 그대로입니다.
+API 주소는 그대로이고, 캘린더 밖의 DB 작업은 계속 MyBatis를 씁니다.
 
 ## Oracle에서 PostgreSQL로
 
@@ -52,3 +52,20 @@ PostgreSQL은 트랜잭션 안에서 SQL 하나가 실패하면 나머지도 모
 전환 중 원본에도 있던 오류를 하나 고쳤습니다. 다른 사람이 내 댓글에 답글을 달면 회원 탈퇴가 실패하던 문제입니다.
 
 `src/main/resources/db/*.sql`, `tools/push/ApplyPushMigration.java`, `tools/qa/IngredientIndexDatabaseCheck.java`는 원본 Oracle용이며 PostgreSQL에서는 쓰지 않습니다.
+
+## 캘린더를 MyBatis에서 JPA로
+
+코드는 `com.app.schedule`에 있고, 캘린더의 DB 작업은 `ScheduleDAO`가 모아서 처리합니다.
+
+| 전 (MyBatis) | 후 (JPA) |
+|---|---|
+| 테이블 한 줄을 `Map`이나 DTO로 다룸 | 엔티티 `Schedule`, `CabinetMedication`, `RoutineMedication`, `Medication` |
+| `INSERT` 문 작성 | `save` |
+| `UPDATE` 문 작성 | 조회한 엔티티의 값을 바꾸면 JPA가 `UPDATE` 실행 (변경 감지) |
+| `JOIN`으로 약 이름 조회 | `JOIN FETCH` (일정이 여러 개여도 SQL 1번) |
+
+- SQL 3개는 MyBatis에 남겼습니다. 달력 월별 요약, 처방약 일시 중지, 중지한 처방약 조회입니다. 처방전과 복용 상태 테이블을 함께 계산해서 SQL이 더 알맞습니다.
+- JPA와 MyBatis는 같은 트랜잭션을 씁니다. JPA가 저장을 미루면 MyBatis가 못 볼 수 있어 저장 직후 `flush`합니다.
+- 약 정보 동기화는 저장점(`NESTED`)이 필요한데 JPA 트랜잭션이 지원하지 않아 `jdbcTransactionManager`를 따로 씁니다.
+- 테이블은 `schema.sql`로 만듭니다. JPA는 서버를 켤 때 테이블과 엔티티가 맞는지만 검사하므로, DB가 꺼져 있거나 테이블이 없으면 서버가 켜지지 않습니다.
+- 달라진 점: `99:99`나 빈칸 같은 잘못된 시간은 저장하지 않고 400 오류로 알려 줍니다.

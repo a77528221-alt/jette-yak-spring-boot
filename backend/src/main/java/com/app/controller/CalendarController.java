@@ -32,6 +32,10 @@ import com.app.service.ScheduleService;
 @RestController
 @RequestMapping("/api/calendar")
 public class CalendarController {
+    private static final java.time.format.DateTimeFormatter TIME_INPUT = java.time.format.DateTimeFormatter
+            .ofPattern("H:mm[:ss]").withResolverStyle(java.time.format.ResolverStyle.STRICT);
+    private static final java.time.format.DateTimeFormatter TIME_OUTPUT = java.time.format.DateTimeFormatter.ofPattern("HH:mm");
+
     @Autowired
     private com.app.util.UserAccess userAccess;
     @Autowired
@@ -45,6 +49,14 @@ public class CalendarController {
         try { return java.time.LocalDate.parse(date.trim()).toString(); }
         catch (java.time.format.DateTimeParseException invalid) {
             throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "날짜를 확인해 주세요.");
+        }
+    }
+
+    /** 9:05, 09:05를 모두 받아 09:05로 맞춘다. */
+    private String calendarTime(String time) {
+        try { return java.time.LocalTime.parse(time == null ? "" : time.trim(), TIME_INPUT).format(TIME_OUTPUT); }
+        catch (java.time.format.DateTimeParseException invalid) {
+            throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST, "시간을 확인해 주세요.");
         }
     }
 
@@ -205,6 +217,7 @@ public class CalendarController {
 			@RequestParam(value = "date", required = false) String date, jakarta.servlet.http.HttpServletRequest request) {
         scheduleOwner(scheduleId, request);
         date = calendarDate(date);
+        newTime = calendarTime(newTime);
 		boolean success = scheduleService.updateAlarmTime(scheduleId, newTime, alarmEnabled, date);
 		return success ? ResponseEntity.ok().build() : ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
 	}
@@ -229,6 +242,14 @@ public class CalendarController {
 		if (dto.getUserId() == null || dto.getUserId() <= 0L) {
 			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "로그인이 필요합니다."));
 		}
+
+        // 평일·주말 시간은 선택 값. 둘 다 있으면 기본 시간은 없어도 됨
+        boolean hasWeekday = dto.getWeekdayTime() != null && !dto.getWeekdayTime().isBlank();
+        boolean hasWeekend = dto.getWeekendTime() != null && !dto.getWeekendTime().isBlank();
+        if (hasWeekday) dto.setWeekdayTime(calendarTime(dto.getWeekdayTime()));
+        if (hasWeekend) dto.setWeekendTime(calendarTime(dto.getWeekendTime()));
+        if (!hasWeekday || !hasWeekend || (dto.getScheduledTime() != null && !dto.getScheduledTime().isBlank()))
+            dto.setScheduledTime(calendarTime(dto.getScheduledTime()));
 
 		try {
 			boolean success = scheduleService.addSchedule(dto);

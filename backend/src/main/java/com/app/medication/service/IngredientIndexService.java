@@ -25,7 +25,7 @@ public class IngredientIndexService {
 
     // 신규 품목 INSERT가 아직 커밋되지 않아도 같은 연결에서 FK를 확인할 수 있음.
     // 실패 시 저장점 이후의 인덱스 작업만 되돌리고 부모의 품목 저장은 유지.
-    @Transactional(propagation=Propagation.NESTED)
+    @Transactional(transactionManager="jdbcTransactionManager",propagation=Propagation.NESTED)
     public synchronized boolean indexMedication(String medicationId,String materialName){
         if(!schemaAvailable||medicationId==null||medicationId.isBlank()) return false;
         try{
