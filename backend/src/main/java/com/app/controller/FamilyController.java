@@ -168,7 +168,7 @@ public class FamilyController {
 		String userRole = "PROT";
 
 		try (Connection conn = dataSource.getConnection();
-		     PreparedStatement pstmt = conn.prepareStatement("SELECT FAMILY_ID, NVL(ROLE, 'PROT') AS ROLE FROM USERS WHERE USER_ID = ?")) {
+		     PreparedStatement pstmt = conn.prepareStatement("SELECT FAMILY_ID, COALESCE(ROLE, 'PROT') AS ROLE FROM USERS WHERE USER_ID = ?")) {
 			pstmt.setLong(1, currentUserId);
 			try (ResultSet rs = pstmt.executeQuery()) {
 				if (rs.next()) {
@@ -200,7 +200,7 @@ public class FamilyController {
 		boolean isGuardian = "GUAR".equalsIgnoreCase(userRole) || "보호자".equals(userRole);
 
 		try (Connection conn = dataSource.getConnection();
-		     PreparedStatement pstmt = conn.prepareStatement("SELECT USER_ID, NVL(IS_VIRTUAL, 'N') AS IS_VIRTUAL FROM USERS WHERE FAMILY_ID = ?")) {
+		     PreparedStatement pstmt = conn.prepareStatement("SELECT USER_ID, COALESCE(IS_VIRTUAL, 'N') AS IS_VIRTUAL FROM USERS WHERE FAMILY_ID = ?")) {
 			pstmt.setLong(1, familyId);
 			try (ResultSet rs = pstmt.executeQuery()) {
 				while (rs.next()) {
@@ -250,7 +250,7 @@ public class FamilyController {
 					psInv.executeUpdate();
 				} catch (Exception ignored) {}
 
-				try (PreparedStatement psUser = conn.prepareStatement("UPDATE USERS SET FAMILY_ID = NULL, ROLE = 'PROT', UPDATED_AT = SYSDATE WHERE FAMILY_ID = ?")) {
+				try (PreparedStatement psUser = conn.prepareStatement("UPDATE USERS SET FAMILY_ID = NULL, ROLE = 'PROT', UPDATED_AT = utc_now() WHERE FAMILY_ID = ?")) {
 					psUser.setLong(1, familyId);
 					psUser.executeUpdate();
 				}
@@ -310,7 +310,7 @@ public class FamilyController {
 					psMem.executeUpdate();
 				}
 
-				try (PreparedStatement psUser = conn.prepareStatement("UPDATE USERS SET FAMILY_ID = NULL, ROLE = 'PROT', UPDATED_AT = SYSDATE WHERE USER_ID = ?")) {
+				try (PreparedStatement psUser = conn.prepareStatement("UPDATE USERS SET FAMILY_ID = NULL, ROLE = 'PROT', UPDATED_AT = utc_now() WHERE USER_ID = ?")) {
 					psUser.setLong(1, currentUserId);
 					psUser.executeUpdate();
 				}
@@ -390,7 +390,7 @@ public class FamilyController {
 			Long newFamilyId = null;
 			try {
 				String insertFamSql = "INSERT INTO FAMILIES (FAMILY_NAME) VALUES (?)";
-				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "FAMILY_ID" })) {
+				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "family_id" })) {
 					pstmt.setString(1, familyName);
 					pstmt.executeUpdate();
 					try (ResultSet rs = pstmt.getGeneratedKeys()) {
@@ -400,23 +400,7 @@ public class FamilyController {
 					}
 				}
 			} catch (Exception ex) {
-				// 만약 SEQUENCE(FAMILY_SEQ) 방식인 경우 폴백
-				try {
-					String seqSql = "SELECT FAMILY_SEQ.NEXTVAL FROM DUAL";
-					try (PreparedStatement ps = conn.prepareStatement(seqSql);
-						 ResultSet rs = ps.executeQuery()) {
-						if (rs.next()) newFamilyId = rs.getLong(1);
-					}
-					if (newFamilyId != null) {
-						try (PreparedStatement ps = conn.prepareStatement("INSERT INTO FAMILIES (FAMILY_ID, FAMILY_NAME) VALUES (?, ?)")) {
-							ps.setLong(1, newFamilyId);
-							ps.setString(2, familyName);
-							ps.executeUpdate();
-						}
-					}
-				} catch (Exception ex2) {
-					throw new RuntimeException("가족 생성 실패: " + ex.getMessage());
-				}
+				throw new RuntimeException("가족 생성 실패: " + ex.getMessage());
 			}
 
 			if (newFamilyId == null || newFamilyId <= 0L) {
@@ -424,7 +408,7 @@ public class FamilyController {
 			}
 
 			// 3) USERS 테이블에 FAMILY_ID 부여 및 ROLE을 'GUAR'로 업데이트
-			String updateUserSql = "UPDATE USERS SET FAMILY_ID = ?, ROLE = 'GUAR', UPDATED_AT = SYSDATE WHERE USER_ID = ?";
+			String updateUserSql = "UPDATE USERS SET FAMILY_ID = ?, ROLE = 'GUAR', UPDATED_AT = utc_now() WHERE USER_ID = ?";
 			try (PreparedStatement pstmt = conn.prepareStatement(updateUserSql)) {
 				pstmt.setLong(1, newFamilyId);
 				pstmt.setLong(2, userId);
@@ -443,7 +427,7 @@ public class FamilyController {
 
 			// 5) FAMILY_GROUPS 테이블이 존재할 경우 동기화
 			try {
-				String insertGroupSql = "INSERT INTO FAMILY_GROUPS (FAMILY_ID, CREATED_AT) VALUES (?, SYSDATE)";
+				String insertGroupSql = "INSERT INTO FAMILY_GROUPS (FAMILY_ID, CREATED_AT) VALUES (?, utc_now())";
 				try (PreparedStatement pstmt = conn.prepareStatement(insertGroupSql)) {
 					pstmt.setLong(1, newFamilyId);
 					pstmt.executeUpdate();
@@ -483,7 +467,7 @@ public class FamilyController {
 		List<Map<String, Object>> members = new ArrayList<>();
 
 		String selectFamilySql = "SELECT u.FAMILY_ID, f.FAMILY_NAME FROM USERS u LEFT JOIN FAMILIES f ON u.FAMILY_ID = f.FAMILY_ID WHERE u.USER_ID = ?";
-		String listSql = "SELECT USER_ID, NVL(NICKNAME, LOGIN_ID) AS NAME, NVL(ROLE, 'PROT') AS ROLE, NVL(IS_VIRTUAL, 'N') AS IS_VIRTUAL "
+		String listSql = "SELECT USER_ID, COALESCE(NICKNAME, LOGIN_ID) AS NAME, COALESCE(ROLE, 'PROT') AS ROLE, COALESCE(IS_VIRTUAL, 'N') AS IS_VIRTUAL "
 				+ "FROM USERS WHERE FAMILY_ID = ? ORDER BY CASE WHEN ROLE = 'GUAR' THEN 0 ELSE 1 END, USER_ID ASC";
 
 		try (Connection conn = dataSource.getConnection()) {
@@ -597,7 +581,7 @@ public class FamilyController {
 			// 보호자에게 FAMILY_ID가 없다면 FAMILIES에 신규 생성
 			if (familyId == null || familyId == 0L) {
 				String insertFamSql = "INSERT INTO FAMILIES (FAMILY_NAME) VALUES (?)";
-				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "FAMILY_ID" })) {
+				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "family_id" })) {
 					pstmt.setString(1, name + " 가족");
 					pstmt.executeUpdate();
 
@@ -623,12 +607,12 @@ public class FamilyController {
 					+ " ROLE, FAMILY_ID, SEX, IS_PREGNANT, BIRTHDATE, "
 					+ " IS_VIRTUAL "
 					+ ") VALUES ("
-					+ " ?, ?, 1, SYSDATE, SYSDATE, "
+					+ " ?, ?, 1, utc_now(), utc_now(), "
 					+ " ?, ?, ?, 0, TO_DATE(?, 'YYYY-MM-DD'), "
 					+ " 'Y' "
 					+ ")";
 
-			try (PreparedStatement pstmt = conn.prepareStatement(insertUserSql, new String[] { "USER_ID" })) {
+			try (PreparedStatement pstmt = conn.prepareStatement(insertUserSql, new String[] { "user_id" })) {
 				pstmt.setString(1, "virtual_" + System.currentTimeMillis() + "@jette.local");
 				pstmt.setString(2, name);
 				pstmt.setString(3, safeRole);
@@ -750,7 +734,7 @@ public class FamilyController {
 
 			if (familyId == null || familyId == 0L) {
 				String insertFamSql = "INSERT INTO FAMILIES (FAMILY_NAME) VALUES (?)";
-				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "FAMILY_ID" })) {
+				try (PreparedStatement pstmt = conn.prepareStatement(insertFamSql, new String[] { "family_id" })) {
 					pstmt.setString(1, "우리 가족");
 					pstmt.executeUpdate();
 					try (ResultSet rs = pstmt.getGeneratedKeys()) {
@@ -788,7 +772,7 @@ public class FamilyController {
 			}
 
 			// 4) 초대장 등록 (물음표 4개와 파라미터 1, 2, 3, 4 완벽 매핑)
-			String insertInvSql = "INSERT INTO FAMILY_INVITATIONS (FAMILY_ID, SENDER_ID, RECEIVER_ID, ROLE, STATUS, CREATED_AT) VALUES (?, ?, ?, ?, 'PENDING', SYSDATE)";
+			String insertInvSql = "INSERT INTO FAMILY_INVITATIONS (FAMILY_ID, SENDER_ID, RECEIVER_ID, ROLE, STATUS, CREATED_AT) VALUES (?, ?, ?, ?, 'PENDING', utc_now())";
 			try (PreparedStatement pstmt = conn.prepareStatement(insertInvSql)) {
 				pstmt.setLong(1, familyId);
 				pstmt.setLong(2, senderId);
@@ -821,8 +805,8 @@ public class FamilyController {
 	public ResponseEntity<?> getMyInvitations(@RequestParam(value = "userId", required = false) Long userId, jakarta.servlet.http.HttpServletRequest request) {
         userId = userAccess.selfUser(request, userId, null);
 		List<Map<String, Object>> list = new ArrayList<>();
-		// 초대 생성의 SYSDATE(UTC DATE)를 응답에서 한국 시각의 24시간제로 변환한다.
-		String sql = "SELECT i.INVITE_ID, i.FAMILY_ID, f.FAMILY_NAME, u.NICKNAME AS SENDER_NAME, TO_CHAR(FROM_TZ(CAST(i.CREATED_AT AS TIMESTAMP),'UTC') AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD HH24:MI') AS CREATED_AT "
+		// UTC로 저장한 초대 시각을 응답에서 한국 시각의 24시간제로 바꾼다.
+		String sql = "SELECT i.INVITE_ID, i.FAMILY_ID, f.FAMILY_NAME, u.NICKNAME AS SENDER_NAME, TO_CHAR(i.CREATED_AT AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Seoul','YYYY-MM-DD HH24:MI') AS CREATED_AT "
 				+ "FROM FAMILY_INVITATIONS i "
 				+ "JOIN FAMILIES f ON i.FAMILY_ID = f.FAMILY_ID "
 				+ "JOIN USERS u ON i.SENDER_ID = u.USER_ID "

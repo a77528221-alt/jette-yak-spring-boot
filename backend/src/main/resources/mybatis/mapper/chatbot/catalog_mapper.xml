@@ -8,27 +8,27 @@
 <sql id="durConditions">
   <if test="tabooType != 0">AND d.taboo_type = #{tabooType}</if>
   <if test="grade != ''">AND d.grade = #{grade}</if>
-  <if test="ageBase != ''">AND INSTR(d.age_base, #{ageBase}) &gt; 0</if>
+  <if test="ageBase != ''">AND STRPOS(d.age_base, #{ageBase}) &gt; 0</if>
 </sql>
 <sql id="medWhere">WHERE 1=1
  <foreach collection="filters" item="f">AND <choose>
- <when test="f.field == 'NAME'">INSTR(LOWER(REGEXP_REPLACE(m.item_name, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
-<when test="f.field == 'EFFICACY'">INSTR(LOWER(REGEXP_REPLACE(m.efficacy, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
-<when test="f.field == 'USAGE'">INSTR(LOWER(REGEXP_REPLACE(m.usage_dosage, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
-<when test="f.field == 'COMPANY'">INSTR(LOWER(REGEXP_REPLACE(m.entp_name, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
-<when test="f.field == 'CLASSIFICATION'">INSTR(LOWER(REGEXP_REPLACE(m.class_name, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
-<when test="f.field == 'CATEGORY'">INSTR(LOWER(REGEXP_REPLACE(m.etc_otc_code, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
+ <when test="f.field == 'NAME'">STRPOS(LOWER(REGEXP_REPLACE(m.item_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
+<when test="f.field == 'EFFICACY'">STRPOS(LOWER(REGEXP_REPLACE(m.efficacy, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
+<when test="f.field == 'USAGE'">STRPOS(LOWER(REGEXP_REPLACE(m.usage_dosage, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
+<when test="f.field == 'COMPANY'">STRPOS(LOWER(REGEXP_REPLACE(m.entp_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
+<when test="f.field == 'CLASSIFICATION'">STRPOS(LOWER(REGEXP_REPLACE(m.class_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
+<when test="f.field == 'CATEGORY'">STRPOS(LOWER(REGEXP_REPLACE(m.etc_otc_code, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
  <when test="f.field == 'INGREDIENT'">(
-   INSTR(LOWER(REGEXP_REPLACE(m.material_name, '[[:space:]]', '')), #{f.value}) &gt; 0
-   OR INSTR(LOWER(REGEXP_REPLACE(REGEXP_SUBSTR(m.item_name, '\([^)]*\)'), '[[:space:]]', '')), #{f.value}) &gt; 0
+   STRPOS(LOWER(REGEXP_REPLACE(m.material_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0
+   OR STRPOS(LOWER(REGEXP_REPLACE(REGEXP_SUBSTR(m.item_name, '\([^)]*\)'), '[[:space:]]', '', 'g')), #{f.value}) &gt; 0
    OR EXISTS (
      SELECT 1 FROM medication_ingredients mi
      JOIN ingredient_aliases ia ON ia.ingredient_id=mi.ingredient_id AND ia.verified=1
      WHERE mi.medication_id=m.medication_id
-       AND INSTR(ia.normalized_alias, LOWER(REGEXP_REPLACE(#{f.value}, '[[:space:][:punct:]]', ''))) &gt; 0
+       AND STRPOS(ia.normalized_alias, NULLIF(LOWER(REGEXP_REPLACE(#{f.value}, '[[:space:][:punct:]]', '', 'g')), '')) &gt; 0
    )
  )</when>
- <when test="f.field == 'CODE'">(INSTR(LOWER(REGEXP_REPLACE(m.medication_id, '[[:space:]]', '')), #{f.value}) &gt; 0 OR INSTR(LOWER(REGEXP_REPLACE(m.edi_code, '[[:space:]]', '')), #{f.value}) &gt; 0)</when>
+ <when test="f.field == 'CODE'">(STRPOS(LOWER(REGEXP_REPLACE(m.medication_id, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0 OR STRPOS(LOWER(REGEXP_REPLACE(m.edi_code, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0)</when>
  <otherwise>1=0</otherwise></choose></foreach>
  <if test="status == 'ACTIVE'">AND m.is_discontinued = 0</if>
  <if test="status == 'DISCONTINUED'">AND m.is_discontinued = 1</if>
@@ -37,18 +37,18 @@
 <sql id="durWhere">WHERE d.taboo_type IN (1,2,3,4)
  <include refid="durConditions" />
  <foreach collection="filters" item="f">AND <choose>
- <when test="f.field == 'INGREDIENT'">(INSTR(LOWER(REGEXP_REPLACE(d.ingr_a_name, '[[:space:]]', '')), #{f.value}) &gt; 0 OR (d.taboo_type=4 AND INSTR(LOWER(REGEXP_REPLACE(d.ingr_b_name, '[[:space:]]', '')), #{f.value}) &gt; 0))</when>
- <when test="f.field == 'EFFECT'">INSTR(LOWER(REGEXP_REPLACE(d.taboo_effect, '[[:space:]]', '')), #{f.value}) &gt; 0</when>
+ <when test="f.field == 'INGREDIENT'">(STRPOS(LOWER(REGEXP_REPLACE(d.ingr_a_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0 OR (d.taboo_type=4 AND STRPOS(LOWER(REGEXP_REPLACE(d.ingr_b_name, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0))</when>
+ <when test="f.field == 'EFFECT'">STRPOS(LOWER(REGEXP_REPLACE(d.taboo_effect, '[[:space:]]', '', 'g')), #{f.value}) &gt; 0</when>
  <otherwise>1=0</otherwise></choose></foreach>
 </sql>
 <sql id="durMatchCte"><if test="tabooType != 0 or grade != '' or ageBase != ''">
- WITH filtered_dur AS (SELECT /*+ MATERIALIZE */ ingr_a_name, ingr_b_name, taboo_type FROM medication_interactions d WHERE 1=1 <include refid="durConditions" />),
+ WITH filtered_dur AS (SELECT ingr_a_name, ingr_b_name, taboo_type FROM medication_interactions d WHERE 1=1 <include refid="durConditions" />),
  dur_ingredient_ids AS (
    SELECT ia.ingredient_id FROM filtered_dur d JOIN ingredient_aliases ia
-     ON ia.verified=1 AND ia.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', ''))
+     ON ia.verified=1 AND ia.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', '', 'g'))
    UNION
    SELECT ib.ingredient_id FROM filtered_dur d JOIN ingredient_aliases ib
-     ON ib.verified=1 AND ib.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', ''))
+     ON ib.verified=1 AND ib.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', '', 'g'))
    WHERE d.taboo_type=4 AND d.ingr_b_name IS NOT NULL
  ), dur_matches AS (
    SELECT DISTINCT mi.medication_id FROM medication_ingredients mi
@@ -68,7 +68,7 @@
 </select>
 <select id="countDur" parameterType="map" resultType="int" timeout="15">
  SELECT COUNT(*) FROM (SELECT DISTINCT d.ingr_a_name AS "ingrAName", d.ingr_b_name AS "ingrBName", d.taboo_type AS "tabooType",
- d.taboo_effect AS "tabooEffect", d.age_base AS "ageBase", d.grade AS "grade", TO_CHAR(d.updated_at,'YYYY-MM-DD HH24:MI:SS') AS "updatedAt" FROM medication_interactions d <include refid="durWhere" />)
+ d.taboo_effect AS "tabooEffect", d.age_base AS "ageBase", d.grade AS "grade", TO_CHAR(d.updated_at,'YYYY-MM-DD HH24:MI:SS') AS "updatedAt" FROM medication_interactions d <include refid="durWhere" />) found
 </select>
 <select id="dur" parameterType="map" resultType="map" timeout="15">
  SELECT DISTINCT d.ingr_a_name AS "ingrAName", d.ingr_b_name AS "ingrBName", d.taboo_type AS "tabooType",

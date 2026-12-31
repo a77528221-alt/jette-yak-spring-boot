@@ -1,6 +1,6 @@
 /**
  * 역할: 게시글 삭제의 작성자·관리자 권한과 거부 응답 점검
- * --oracle-readonly는 임시 SELECT 데이터로 문자형·숫자형 관리자 값과 처리 기록 확인
+ * --db-readonly는 임시 SELECT 데이터로 문자형·숫자형 관리자 값과 처리 기록 확인
  */
 package com.app.community;
 
@@ -50,7 +50,7 @@ public class CommunityDeletionCheck {
         String sql=bound.getSql().replaceAll("\\s+"," ").trim();
         check(sql.startsWith("UPDATE community_posts SET status='DELETED'"),"delete is a status change that preserves related rows");
         check(bound.getParameterMappings().stream().noneMatch(p->p.getProperty().equals("isAdmin")),"client admin flag is never trusted");
-        check(sql.contains("UPPER(TRIM(acting_user.is_admin)) IN ('Y','YES','TRUE','1','ADMIN')"),"administrator flag uses the same text normalization as authentication");
+        check(sql.contains("UPPER(TRIM(CAST(acting_user.is_admin AS TEXT))) IN ('Y','YES','TRUE','1','ADMIN')"),"administrator flag uses the same text normalization as authentication");
         check(!sql.contains("acting_user.is_admin=1"),"character administrator flags are never compared to a number");
         check(sql.contains("WHERE post_id=? AND status<>'DELETED'")&&sql.contains("acting_user.user_id=?"),"delete is scoped to one existing post and the current database user");
 
@@ -96,12 +96,12 @@ public class CommunityDeletionCheck {
         try { controller.delete(10,request(33L,true));throw new AssertionError("ordinary user deleted another user's post"); }
         catch(SecurityException expected) { check(controller.forbidden(expected).getStatusCode().value()==403,"ordinary user deleting another user's post receives HTTP 403"); }
 
-        boolean oracle=Arrays.asList(args).contains("--oracle-readonly");
-        if(oracle) {
-            try { oracleChecks(backend,config); }
-            catch(SQLException error) { throw new AssertionError("Read-only Oracle fixture failed: code="+error.getErrorCode()+", SQLState="+error.getSQLState()); }
+        boolean database=Arrays.asList(args).contains("--db-readonly");
+        if(database) {
+            try { databaseChecks(backend,config); }
+            catch(SQLException error) { throw new AssertionError("Read-only DB fixture failed: code="+error.getErrorCode()+", SQLState="+error.getSQLState()); }
         }
-        System.out.println("PASS: "+checks+" community deletion checks ("+(oracle?"including read-only Oracle fixtures":"offline")+")");
+        System.out.println("PASS: "+checks+" community deletion checks ("+(database?"including read-only DB fixtures":"offline")+")");
     }
 
     private static HttpServletRequest request(Object userId,boolean authenticated) {
@@ -112,7 +112,7 @@ public class CommunityDeletionCheck {
         return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class<?>[]{HttpServletRequest.class},(proxy,method,args)->method.getName().equals("getSession")?session:null);
     }
 
-    private static void oracleChecks(Path backend,Configuration config) throws Exception {
+    private static void databaseChecks(Path backend,Configuration config) throws Exception {
         Properties properties=new Properties();
         try(var reader=Files.newBufferedReader(backend.resolve("src/main/resources/config/db.properties"))) {
             properties.load(reader);
@@ -161,15 +161,15 @@ public class CommunityDeletionCheck {
         }
         String fixture="""
             WITH community_posts AS (
-                SELECT 10 post_id,11 user_id,'VISIBLE' status,CAST(NULL AS NUMBER) moderated_by,CAST(NULL AS DATE) moderated_at FROM dual
-                UNION ALL SELECT 12,11,'DELETED',NULL,NULL FROM dual
-                UNION ALL SELECT 13,11,'HIDDEN',NULL,NULL FROM dual
-                UNION ALL SELECT 14,11,'VISIBLE',22,DATE '2026-01-01' FROM dual
+                SELECT 10 post_id,11 user_id,'VISIBLE' status,CAST(NULL AS BIGINT) moderated_by,CAST(NULL AS TIMESTAMP) moderated_at
+                UNION ALL SELECT 12,11,'DELETED',NULL,NULL
+                UNION ALL SELECT 13,11,'HIDDEN',NULL,NULL
+                UNION ALL SELECT 14,11,'VISIBLE',22,DATE '2026-01-01'
             ), users AS (
             """;
         fixture+=numeric
-            ?"SELECT 11 user_id,0 is_admin FROM dual UNION ALL SELECT 22,CAST(? AS NUMBER) FROM dual UNION ALL SELECT 33,0 FROM dual) "
-            :"SELECT 11 user_id,CAST('N' AS VARCHAR2(20)) is_admin FROM dual UNION ALL SELECT 22,CAST(? AS VARCHAR2(20)) FROM dual UNION ALL SELECT 33,'N' FROM dual) ";
+            ?"SELECT 11 user_id,0 is_admin UNION ALL SELECT 22,CAST(? AS BIGINT) UNION ALL SELECT 33,0) "
+            :"SELECT 11 user_id,CAST('N' AS VARCHAR(20)) is_admin UNION ALL SELECT 22,CAST(? AS VARCHAR(20)) UNION ALL SELECT 33,'N') ";
         // UPDATE의 대입식과 WHERE를 SELECT로 옮겨 바인딩·권한·기록을 함께 검증
         try(var statement=connection.prepareStatement(fixture+"SELECT "+columns+" FROM community_posts"+sql.substring(where))) {
             if(flag==null)statement.setNull(1,numeric?Types.NUMERIC:Types.VARCHAR);

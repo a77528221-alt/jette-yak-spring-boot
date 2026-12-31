@@ -569,7 +569,7 @@ public class VisionOcrService {
             return "매일 식후 30분";
         }
         String cleaned = timing.replaceAll("[\\r\\n\\t]+", " ").trim();
-        // Oracle DB VARCHAR2(100) 컬럼 제약(최대 100바이트) 보호: UTF-8 기준 90바이트 이하로 안전 절삭
+        // 의약품명 길이 제한(기존 Oracle 100바이트 기준 유지): UTF-8 기준 90바이트 이하로 안전 절삭
         byte[] bytes = cleaned.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length <= 90) {
             return cleaned;

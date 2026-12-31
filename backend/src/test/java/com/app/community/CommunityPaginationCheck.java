@@ -109,12 +109,12 @@ public class CommunityPaginationCheck {
         String countSql=compact(count.getSql()),postsSql=compact(posts.getSql());
         String scope="WHEREp.status='VISIBLE'ANDp.category=?ANDp.medication_id=?AND(";
         check(countSql.contains(scope)&&postsSql.contains(scope),"search alternatives stay inside visible, category and medication filters");
-        check(countSql.contains("INSTR(LOWER(p.title),LOWER(?))>0")
-            &&countSql.contains("INSTR(LOWER(p.medication_name),LOWER(?))>0")
-            &&countSql.contains("DBMS_LOB.INSTR(LOWER(p.content),LOWER(?))>0"),"existing title, saved medication name and full-content search preserved");
+        check(countSql.contains("STRPOS(LOWER(p.title),LOWER(?))>0")
+            &&countSql.contains("STRPOS(LOWER(p.medication_name),LOWER(?))>0")
+            &&countSql.contains("STRPOS(LOWER(p.content),LOWER(?))>0"),"existing title, saved medication name and full-content search preserved");
         check(countSql.contains("EXISTS(SELECT1FROMmedicationssearch_medWHEREsearch_med.medication_id=p.medication_idAND("),"official search matches the linked medication without multiplying post rows");
-        check(countSql.contains("INSTR(LOWER(search_med.item_name),LOWER(?))>0")
-            &&countSql.contains("INSTR(LOWER(search_med.material_name),LOWER(?))>0"),"official name and ingredient both support case-insensitive partial search");
+        check(countSql.contains("STRPOS(LOWER(search_med.item_name),LOWER(?))>0")
+            &&countSql.contains("STRPOS(LOWER(search_med.material_name),LOWER(?))>0"),"official name and ingredient both support case-insensitive partial search");
         check(count.getParameterMappings().stream().filter(mapping->"keyword".equals(mapping.getProperty())).count()==5
             &&!countSql.contains(keyword)&&!countSql.contains("LIKE"),"all search terms are bound and percent, underscore and quote remain literal");
         String postWhere=postsSql.substring(postsSql.indexOf("WHEREp.status='VISIBLE'"),postsSql.lastIndexOf("ORDERBY"));
@@ -123,7 +123,7 @@ public class CommunityPaginationCheck {
         check(blank.equals("SELECTCOUNT(*)FROMcommunity_postspWHEREp.status='VISIBLE'"),"empty keyword keeps the public list without extra medication lookups");
         var detail=config.getMappedStatement(namespace+"post").getBoundSql(Map.of("postId",1L,"viewerId",-1L,"isAdmin",0));
         String detailSql=compact(detail.getSql());
-        String fallback="NVL(p.medication_name,(SELECTlinked.item_nameFROMmedicationslinkedWHERElinked.medication_id=p.medication_id))AS\"medicationName\"";
+        String fallback="COALESCE(p.medication_name,(SELECTlinked.item_nameFROMmedicationslinkedWHERElinked.medication_id=p.medication_id))AS\"medicationName\"";
         check(postsSql.contains(fallback)&&detailSql.contains(fallback),"list and detail fill only missing saved medication names from the official product");
         check(detailSql.contains("WHEREp.post_id=?ANDp.status<>'DELETED'AND(p.status='VISIBLE'OR?=1)"),"detail retains deleted exclusion and hidden-content administrator guard");
     }

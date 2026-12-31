@@ -14,7 +14,7 @@
     SELECT COUNT(*) FROM (
       SELECT subscription_id FROM user_push_subscriptions WHERE 1=0
       UNION ALL SELECT subscription_id FROM push_deliveries WHERE 1=0
-    )
+    ) ready
   </select>
   <select id="find" resultMap="subscription">
     SELECT subscription_id,user_id,endpoint,endpoint_hash,public_key,auth_secret
@@ -23,10 +23,10 @@
   <insert id="insert" parameterType="com.app.push.PushSubscription">
     INSERT INTO user_push_subscriptions(subscription_id,user_id,endpoint,endpoint_hash,public_key,auth_secret,created_at,updated_at)
     <!-- 알림 생성 시각과 같은 UTC 기준. JDBC 세션 시간대가 달라도 구독 이후 여부가 달라지지 않음 -->
-    VALUES(push_subscription_seq.NEXTVAL,#{userId},#{endpoint},#{endpointHash},#{publicKey},#{authSecret},SYS_EXTRACT_UTC(SYSTIMESTAMP),SYS_EXTRACT_UTC(SYSTIMESTAMP))
+    VALUES(NEXTVAL('push_subscription_seq'),#{userId},#{endpoint},#{endpointHash},#{publicKey},#{authSecret},(statement_timestamp() AT TIME ZONE 'UTC'),(statement_timestamp() AT TIME ZONE 'UTC'))
   </insert>
   <update id="updateOwned">
-    UPDATE user_push_subscriptions SET public_key=#{publicKey},auth_secret=#{authSecret},updated_at=SYS_EXTRACT_UTC(SYSTIMESTAMP)
+    UPDATE user_push_subscriptions SET public_key=#{publicKey},auth_secret=#{authSecret},updated_at=(statement_timestamp() AT TIME ZONE 'UTC')
     WHERE endpoint_hash=#{endpointHash} AND user_id=#{userId}
   </update>
   <delete id="removeOwned">
@@ -35,17 +35,18 @@
   <select id="activeSubscriptions" resultMap="subscription">
     SELECT p.subscription_id,p.user_id,p.endpoint,p.endpoint_hash,p.public_key,p.auth_secret
     FROM user_push_subscriptions p JOIN users u ON u.user_id=p.user_id
-    WHERE u.push_enabled IS NULL OR UPPER(TRIM(CAST(u.push_enabled AS VARCHAR2(10)))) IN ('1','Y','TRUE')
+    WHERE u.push_enabled IS NULL OR UPPER(TRIM(CAST(u.push_enabled AS VARCHAR(10)))) IN ('1','Y','TRUE')
     ORDER BY p.subscription_id
   </select>
   <select id="userEnabled" resultType="int">
-    SELECT CASE WHEN push_enabled IS NULL OR UPPER(TRIM(CAST(push_enabled AS VARCHAR2(10)))) IN ('1','Y','TRUE') THEN 1 ELSE 0 END
+    SELECT CASE WHEN push_enabled IS NULL OR UPPER(TRIM(CAST(push_enabled AS VARCHAR(10)))) IN ('1','Y','TRUE') THEN 1 ELSE 0 END
     FROM users WHERE user_id=#{value}
   </select>
   <delete id="removeExpired">DELETE FROM user_push_subscriptions WHERE subscription_id=#{value}</delete>
   <insert id="ensureDelivery">
     INSERT INTO push_deliveries(delivery_id,subscription_id,dose_date,dose_time,reminder_kind,status,attempts,next_attempt_at,created_at)
-    VALUES(push_delivery_seq.NEXTVAL,#{subscriptionId},#{doseDate},#{doseTime},#{kind},'PENDING',0,#{now,jdbcType=TIMESTAMP},#{now,jdbcType=TIMESTAMP})
+    VALUES(NEXTVAL('push_delivery_seq'),#{subscriptionId},#{doseDate},#{doseTime},#{kind},'PENDING',0,#{now,jdbcType=TIMESTAMP},#{now,jdbcType=TIMESTAMP})
+    ON CONFLICT DO NOTHING
   </insert>
   <!-- 같은 시각·종류·기기는 UNIQUE 제약 + 조건부 UPDATE로 한 실행만 전송 권한 확보 -->
   <update id="claim">

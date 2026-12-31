@@ -47,12 +47,12 @@
 		resultMap="medicationChatResult" timeout="10">
 		SELECT medication_id AS item_seq, item_name, entp_name
 		FROM medications
-		WHERE INSTR(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')),
+		WHERE STRPOS(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')),
 		#{keyword}) &gt; 0
 		ORDER BY
-		CASE WHEN LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')) = #{keyword}
+		CASE WHEN LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')) = #{keyword}
 		THEN 0
-		WHEN INSTR(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')),
+		WHEN STRPOS(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')),
 		#{keyword}) = 1 THEN 1
 		ELSE 2 END,
 		item_name, medication_id
@@ -62,7 +62,7 @@
 <select id="countChatMedicationsByName" parameterType="map"
 		resultType="int" timeout="10">
 		SELECT COUNT(*) FROM medications
-		WHERE INSTR(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')),
+		WHERE STRPOS(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')),
 		#{keyword}) &gt; 0
 	</select>
 </mapper>

@@ -199,7 +199,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
 
         prescription.setHasDiscontinuedDrug(hasDiscontinued ? 1 : 0);
 
-        // AI 요약 JSON 및 처방전 AI 가이드 생성 (CLOB)
+        // AI 요약 JSON 및 처방전 AI 가이드 생성
         try {
             com.fasterxml.jackson.databind.node.ObjectNode root = objectMapper.valueToTree(parseResult);
             if (geminiService != null) {
@@ -389,7 +389,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             return "매일 식후 30분";
         }
         String cleaned = timing.replaceAll("[\\r\\n\\t]+", " ").trim();
-        // Oracle DB VARCHAR2(100) 컬럼 제약(최대 100바이트) 보호: UTF-8 기준 90바이트 이하로 안전 절삭
+        // 의약품명 길이 제한(기존 Oracle 100바이트 기준 유지): UTF-8 기준 90바이트 이하로 안전 절삭
         byte[] bytes = cleaned.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         if (bytes.length <= 90) {
             return cleaned;
@@ -457,7 +457,7 @@ public class PrescriptionServiceImpl implements PrescriptionService {
             }
         }
 
-        // 기존 등록된 처방전에 aiGuide가 아직 없는 경우 지연(Lazy) 생성 및 DB CLOB 캐싱
+        // 기존 등록된 처방전에 aiGuide가 아직 없는 경우 지연(Lazy) 생성 및 DB 저장
         if (p.getAiGuide() == null && p.getItems() != null && !p.getItems().isEmpty() && geminiService != null) {
             try {
                 String guideJson = geminiService.summarizePrescription(

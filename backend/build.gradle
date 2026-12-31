@@ -28,9 +28,9 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
     implementation 'org.springframework.boot:spring-boot-starter-log4j2'
 
-    // MyBatis + Oracle
+    // MyBatis + PostgreSQL
     implementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter:3.0.5'
-    runtimeOnly 'com.oracle.database.jdbc:ojdbc10:19.21.0.0'
+    runtimeOnly 'org.postgresql:postgresql'
 
     // 이메일 발송 (com.app.util.MailSender)
     implementation 'org.eclipse.angus:jakarta.mail'

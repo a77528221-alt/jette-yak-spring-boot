@@ -66,6 +66,6 @@ public class CommunityPushDao {
     private static Map<String,Object> window(Instant now, Instant cutoff) {
         return Map.of("now", utc(now), "cutoff", utc(cutoff));
     }
-    // Oracle DATE·TIMESTAMP는 시간대가 없는 값. JVM 지역과 관계없이 기존 SYSDATE 저장값과 같은 UTC 벽시각 전달
+    // DB의 TIMESTAMP는 시간대가 없는 값. JVM 지역과 관계없이 utc_now() 저장값과 같은 UTC 벽시각 전달
     private static Timestamp utc(Instant instant) { return Timestamp.valueOf(LocalDateTime.ofInstant(instant, ZoneOffset.UTC)); }
 }

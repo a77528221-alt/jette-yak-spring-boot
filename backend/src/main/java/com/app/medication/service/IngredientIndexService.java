@@ -63,7 +63,7 @@ public class IngredientIndexService {
     private static boolean schemaMissing(Throwable error) {
         for (Throwable cause=error; cause!=null; cause=cause.getCause()) {
             if (cause instanceof java.sql.SQLException sql
-                    && (sql.getErrorCode()==942 || sql.getErrorCode()==904)) return true;
+                    && ("42P01".equals(sql.getSQLState()) || "42703".equals(sql.getSQLState()))) return true;
         }
         return false;
     }

@@ -14,7 +14,7 @@
             s.prescription_id                             AS prescriptionId,
             s.cabinet_id                                  AS cabinetId,
             s.routine_id                                  AS routineId,
-            NVL(m.item_name, NVL(rm.supplement_name, '약품')) AS name,
+            COALESCE(m.item_name, COALESCE(rm.supplement_name, '약품')) AS name,
             TO_CHAR(s.scheduled_at, 'HH24:MI')            AS time,
             CASE 
                 WHEN s.prescription_id IS NOT NULL THEN 'prescription'
@@ -23,13 +23,13 @@
                 ELSE 'prescription'
             END                                           AS type,
             TO_CHAR(s.taken_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS takenAt,
-            NVL(s.alarm_enabled, 1)                       AS alarmEnabled,
+            CASE WHEN s.alarm_enabled = 0 THEN 0 ELSE 1 END AS alarmEnabled,
             CASE WHEN s.alarm_enabled = -1 THEN 1 ELSE 0 END AS isCancelled
         FROM schedules s
         LEFT JOIN medications m ON s.medication_id = m.medication_id
         LEFT JOIN routine_medications rm ON s.routine_id = rm.routine_id
         WHERE s.user_id = #{userId}
-          AND TRUNC(s.scheduled_at) = TO_DATE(#{date}, 'YYYY-MM-DD')
+          AND CAST(s.scheduled_at AS DATE) = TO_DATE(#{date}, 'YYYY-MM-DD')
         ORDER BY s.scheduled_at ASC
     </select>
 
@@ -41,9 +41,7 @@
             entp_name     AS "entpName"
         FROM medications
         WHERE item_name LIKE '%' || #{keyword} || '%'
-        <![CDATA[
-          AND ROWNUM <= 15
-        ]]>
+        LIMIT 15
     </select>
 
     <!-- 3. 의약품 존재 여부 검증 (상시약 등록 시 필수) -->
@@ -59,7 +57,7 @@
         FROM cabinet_medications
         WHERE user_id = #{userId}
           AND medication_id = #{medicationId}
-          AND ROWNUM = 1
+        LIMIT 1
     </select>
 
     <!-- 4-1. 캐비닛 ID로 의약품 ID 역조회 -->
@@ -68,7 +66,7 @@
         FROM cabinet_medications
         WHERE cabinet_id = #{cabinetId}
           AND user_id = #{userId}
-          AND ROWNUM = 1
+        LIMIT 1
     </select>
 
     <!-- 5. 캐비닛(상시약) 등록 -->
@@ -80,7 +78,7 @@
         ) VALUES (
             #{userId},
             #{medicationId},
-            SYSDATE
+            utc_now()
         )
     </insert>
 
@@ -90,7 +88,7 @@
         FROM routine_medications
         WHERE user_id = #{userId}
           AND supplement_name = #{supplementName}
-          AND ROWNUM = 1
+        LIMIT 1
     </select>
 
     <!-- 7. 루틴(영양제) 등록 -->
@@ -108,9 +106,9 @@
             #{medicationId, jdbcType=VARCHAR},
             #{supplementName},
             #{takeTime, jdbcType=VARCHAR},
-            NVL(#{notes, jdbcType=VARCHAR}, '보관 등록'),
-            NVL(#{status, jdbcType=VARCHAR}, 'PAUSED'),
-            SYSDATE
+            COALESCE(#{notes, jdbcType=VARCHAR}, '보관 등록'),
+            COALESCE(#{status, jdbcType=VARCHAR}, 'PAUSED'),
+            utc_now()
         )
     </insert>
     <!-- 검색 결과에서 선택한 영양제는 기존 자유 입력 기록에도 제품 연결을 보강한다. -->
@@ -132,35 +130,31 @@
             FROM schedules s
             WHERE s.user_id = #{userId}
               AND TO_CHAR(s.scheduled_at, 'YYYY-MM') = #{yearMonth}
-              AND NVL(s.alarm_enabled, 1) != -1
+              AND COALESCE(s.alarm_enabled, 1) != -1
             GROUP BY TO_CHAR(s.scheduled_at, 'YYYY-MM-DD')
 
             UNION ALL
 
             /* 처방전 유효 기간 내 날짜 */
             SELECT 
-                TO_CHAR(TRUNC(p.dispensed_date) + LEVEL - 1, 'YYYY-MM-DD') AS scheduleDate,
+                TO_CHAR(p.dispensed_date + day_no - 1, 'YYYY-MM-DD') AS scheduleDate,
                 1 AS hasPrescription,
                 0 AS hasRegular,
                 0 AS hasSupplement
             FROM prescriptions p
+            CROSS JOIN LATERAL GENERATE_SERIES(1, p.total_days) AS day_no
             WHERE p.user_id = #{userId}
-              AND TO_CHAR(TRUNC(p.dispensed_date) + LEVEL - 1, 'YYYY-MM') = #{yearMonth}
+              AND TO_CHAR(p.dispensed_date + day_no - 1, 'YYYY-MM') = #{yearMonth}
               AND EXISTS (
                   SELECT 1 FROM prescription_items i
                   WHERE i.prescription_id = p.prescription_id
                     AND NOT EXISTS (
                         SELECT 1 FROM medication_use_states state
                         WHERE state.user_id = p.user_id
-                          AND state.registration_id = 'P:' || TO_CHAR(i.item_id)
+                          AND state.registration_id = 'P:' || CAST(i.item_id AS TEXT)
                           AND state.use_status != 'ACTIVE'
                     )
               )
-            <![CDATA[
-            CONNECT BY LEVEL <= p.total_days
-                   AND PRIOR p.prescription_id = p.prescription_id
-                   AND PRIOR SYS_GUID() IS NOT NULL
-            ]]>
         )
         SELECT 
             scheduleDate AS "scheduleDate",
@@ -175,21 +169,21 @@
     <!-- 9. 복용 체크박스 토글 (KST 한국 표준시 기준 저장) -->
     <update id="updateTakenStatus" parameterType="map">
         UPDATE schedules
-           SET taken_at = CASE WHEN #{isTaken} = 1 THEN (SYSDATE + (9/24)) ELSE NULL END
+           SET taken_at = CASE WHEN #{isTaken} = 1 THEN kst_now() ELSE NULL END
          WHERE schedule_id = #{scheduleId}
     </update>
 
     <!-- 10. 알람 시간 및 켜짐/꺼짐 수정 -->
     <update id="updateAlarmTime" parameterType="map">
         UPDATE schedules
-           SET scheduled_at  = TO_DATE(TO_CHAR(scheduled_at, 'YYYY-MM-DD') || ' ' || #{newTime}, 'YYYY-MM-DD HH24:MI'),
-               alarm_enabled = NVL(#{alarmEnabled}, 1)
+           SET scheduled_at  = CAST(TO_CHAR(scheduled_at, 'YYYY-MM-DD') || ' ' || #{newTime} AS TIMESTAMP),
+               alarm_enabled = COALESCE(#{alarmEnabled}, 1)
          WHERE schedule_id = #{scheduleId}
     </update>
 
     <!-- 11. 일정 직접 등록: 상시약(cabinet_id), 영양제(routine_id) 분기 및 미참조 ID NULL 처리 -->
     <insert id="insertSchedule" parameterType="com.app.dto.ScheduleAddDTO"
-            useGeneratedKeys="true" keyProperty="scheduleId" keyColumn="SCHEDULE_ID">
+            useGeneratedKeys="true" keyProperty="scheduleId" keyColumn="schedule_id">
         INSERT INTO schedules (
             user_id,
             medication_id,
@@ -205,15 +199,15 @@
             #{prescriptionId, jdbcType=NUMERIC},
             #{routineId, jdbcType=NUMERIC},
             #{cabinetId, jdbcType=NUMERIC},
-            TO_DATE(#{scheduledDate} || ' ' || #{scheduledTime}, 'YYYY-MM-DD HH24:MI'),
-            NVL(#{alarmEnabled}, 1),
+            CAST(#{scheduledDate} || ' ' || #{scheduledTime} AS TIMESTAMP),
+            COALESCE(#{alarmEnabled}, 1),
             NULL
         )
     </insert>
 
     <!-- 12. 가짜 ID 처방약 실체화: 알람 시간 변경이나 체크 시 SCHEDULES에 실제 행 생성 -->
     <insert id="insertPrescriptionSchedule" parameterType="map"
-            useGeneratedKeys="true" keyProperty="scheduleId" keyColumn="SCHEDULE_ID">
+            useGeneratedKeys="true" keyProperty="scheduleId" keyColumn="schedule_id">
         INSERT INTO schedules (
             user_id,
             prescription_id,
@@ -225,10 +219,10 @@
             #{userId},
             #{prescriptionId},
             #{medicationId},
-            TO_DATE(#{scheduledDate} || ' ' || #{newTime}, 'YYYY-MM-DD HH24:MI'),
-            NVL(#{alarmEnabled}, 1),
+            CAST(#{scheduledDate} || ' ' || #{newTime} AS TIMESTAMP),
+            COALESCE(#{alarmEnabled}, 1),
             <choose>
-                <when test="isTaken == 1">(SYSDATE + (9/24))</when>
+                <when test="isTaken == 1">kst_now()</when>
                 <otherwise>NULL</otherwise>
             </choose>
         )
@@ -249,7 +243,7 @@
             s.prescription_id                             AS prescriptionId,
             s.cabinet_id                                  AS cabinetId,
             s.routine_id                                  AS routineId,
-            NVL(m.item_name, NVL(rm.supplement_name, '약품')) AS name,
+            COALESCE(m.item_name, COALESCE(rm.supplement_name, '약품')) AS name,
             TO_CHAR(s.scheduled_at, 'YYYY-MM-DD')         AS scheduledDate,
             TO_CHAR(s.scheduled_at, 'HH24:MI')            AS time,
             CASE 
@@ -259,7 +253,7 @@
                 ELSE 'prescription'
             END                                           AS type,
             TO_CHAR(s.taken_at, 'YYYY-MM-DD"T"HH24:MI:SS') AS takenAt,
-            NVL(s.alarm_enabled, 1)                       AS alarmEnabled,
+            CASE WHEN s.alarm_enabled = 0 THEN 0 ELSE 1 END AS alarmEnabled,
             CASE WHEN s.alarm_enabled = -1 THEN 1 ELSE 0 END AS isCancelled
         FROM schedules s
         LEFT JOIN medications m ON s.medication_id = m.medication_id
@@ -277,15 +271,15 @@
     <update id="pausePrescriptionItems" parameterType="map">
         MERGE INTO medication_use_states state
         USING (
-            SELECT p.user_id, 'P:' || TO_CHAR(i.item_id) registration_id
+            SELECT p.user_id, 'P:' || CAST(i.item_id AS TEXT) registration_id
             FROM prescriptions p
             JOIN prescription_items i ON i.prescription_id = p.prescription_id
             WHERE p.user_id = #{userId} AND p.prescription_id = #{prescriptionId}
         ) owned
         ON (state.user_id = owned.user_id AND state.registration_id = owned.registration_id)
-        WHEN MATCHED THEN UPDATE SET state.use_status = 'PAUSED', state.updated_at = (SYSDATE + (9/24))
+        WHEN MATCHED THEN UPDATE SET use_status = 'PAUSED', updated_at = kst_now()
         WHEN NOT MATCHED THEN INSERT (user_id, registration_id, use_status, updated_at)
-            VALUES (owned.user_id, owned.registration_id, 'PAUSED', (SYSDATE + (9/24)))
+            VALUES (owned.user_id, owned.registration_id, 'PAUSED', kst_now())
     </update>
 
     <select id="selectInactivePrescriptionItemIds" parameterType="long" resultType="long">
@@ -293,7 +287,7 @@
         FROM prescriptions p
         JOIN prescription_items i ON i.prescription_id = p.prescription_id
         JOIN medication_use_states state ON state.user_id = p.user_id
-            AND state.registration_id = 'P:' || TO_CHAR(i.item_id)
+            AND state.registration_id = 'P:' || CAST(i.item_id AS TEXT)
         WHERE p.user_id = #{userId} AND state.use_status != 'ACTIVE'
     </select>
 
@@ -344,7 +338,7 @@
             #{userId},
             #{prescriptionId},
             #{medicationId},
-            TO_DATE(#{scheduledDate} || ' ' || #{scheduledTime}, 'YYYY-MM-DD HH24:MI'),
+            CAST(#{scheduledDate} || ' ' || #{scheduledTime} AS TIMESTAMP),
             -1,
             NULL
         )
@@ -385,7 +379,7 @@
         SELECT COUNT(*)
           FROM schedules
          WHERE user_id = #{userId}
-           AND TRUNC(scheduled_at) = TO_DATE(#{scheduledDate}, 'YYYY-MM-DD')
+           AND CAST(scheduled_at AS DATE) = TO_DATE(#{scheduledDate}, 'YYYY-MM-DD')
            AND TO_CHAR(scheduled_at, 'HH24:MI') = #{scheduledTime}
            <choose>
                <when test="routineId != null">

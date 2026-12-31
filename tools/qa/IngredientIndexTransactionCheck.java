@@ -20,7 +20,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import com.app.medication.dao.impl.MedicationDaoImpl;
 import com.app.medication.service.IngredientIndexService;
 
-/** 실제 Oracle 저장점 회귀. 신규 품목과 성분 연결을 만들고 부모 트랜잭션까지 모두 롤백 */
+/** 실제 DB 저장점 회귀. 신규 품목과 성분 연결을 만들고 부모 트랜잭션까지 모두 롤백 */
 public class IngredientIndexTransactionCheck {
     private static int checks;
 
@@ -44,7 +44,7 @@ public class IngredientIndexTransactionCheck {
         transaction.setTimeout(30);
         transaction.execute(status -> {
             status.setRollbackOnly();
-            jdbc.update("INSERT INTO medications(medication_id,item_name,material_name,is_discontinued,updated_at) VALUES(?,?,?,0,SYSDATE)", product, "QA index transaction rollback fixture", ingredient);
+            jdbc.update("INSERT INTO medications(medication_id,item_name,material_name,is_discontinued,updated_at) VALUES(?,?,?,0,utc_now())", product, "QA index transaction rollback fixture", ingredient);
             var index = proxied(new IngredientIndexService(new MedicationDaoImpl(session)), manager);
             check(index.indexMedication(product, ingredient + "/" + ingredient.toUpperCase(java.util.Locale.ROOT)), "new uncommitted product indexed without a separate FK connection");
             check(count(jdbc, product) == 1, "normalized variants indexed once");

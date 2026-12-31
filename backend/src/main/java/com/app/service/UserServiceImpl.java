@@ -174,7 +174,7 @@ public class UserServiceImpl implements UserService {
             if (!isVirtual && familyId != null && familyId > 0L) {
                 int otherRealMembers = 0;
                 try (PreparedStatement ps = conn.prepareStatement(
-                        "SELECT COUNT(*) FROM users WHERE family_id = ? AND NVL(is_virtual, 'N') = 'N' AND user_id != ?")) {
+                        "SELECT COUNT(*) FROM users WHERE family_id = ? AND COALESCE(is_virtual, 'N') = 'N' AND user_id != ?")) {
                     ps.setLong(1, familyId);
                     ps.setLong(2, userId);
                     try (ResultSet rs = ps.executeQuery()) {
@@ -400,9 +400,11 @@ public class UserServiceImpl implements UserService {
 
         // 10-6. 대댓글 부모 참조 해제 후 댓글 삭제
         try (PreparedStatement ps = conn.prepareStatement(
-                "UPDATE community_comments SET parent_comment_id = NULL WHERE post_id IN (SELECT post_id FROM community_posts WHERE user_id = ?) OR user_id = ?")) {
+                "UPDATE community_comments SET parent_comment_id = NULL WHERE post_id IN (SELECT post_id FROM community_posts WHERE user_id = ?) OR user_id = ? " +
+                "OR parent_comment_id IN (SELECT comment_id FROM community_comments WHERE user_id = ?)")) {
             ps.setLong(1, targetId);
             ps.setLong(2, targetId);
+            ps.setLong(3, targetId);
             ps.executeUpdate();
         }
         try (PreparedStatement ps = conn.prepareStatement(

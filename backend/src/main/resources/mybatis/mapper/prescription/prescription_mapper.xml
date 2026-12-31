@@ -2,11 +2,9 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.app.prescription.dao.PrescriptionDAO">
 
-    <!-- 1. 처방전 마스터 등록 (Oracle GENERATED ALWAYS AS IDENTITY 컬럼 자동 채번) -->
-    <insert id="insertPrescription" parameterType="com.app.prescription.dto.PrescriptionDTO">
-        <selectKey keyProperty="prescriptionId" resultType="long" order="AFTER">
-            SELECT NVL(MAX(prescription_id), 0) FROM prescriptions WHERE user_id = #{userId}
-        </selectKey>
+    <!-- 1. 처방전 마스터 등록 (번호는 IDENTITY 컬럼이 자동 생성) -->
+    <insert id="insertPrescription" parameterType="com.app.prescription.dto.PrescriptionDTO"
+            useGeneratedKeys="true" keyProperty="prescriptionId" keyColumn="prescription_id">
         INSERT INTO prescriptions (
             user_id,
             dispensed_date,
@@ -20,13 +18,13 @@
             #{dispensedDate},
             #{totalDays},
             #{prescriptionImageUrl},
-            #{aiSummaryJson, jdbcType=CLOB},
+            #{aiSummaryJson, jdbcType=VARCHAR},
             #{hasDiscontinuedDrug},
-            (SYSDATE + (9/24))
+            kst_now()
         )
     </insert>
 
-    <!-- 2. 처방전 세부 약품 항목 등록 (Oracle GENERATED ALWAYS AS IDENTITY 컬럼 자동 채번) -->
+    <!-- 2. 처방전 세부 약품 항목 등록 (번호는 IDENTITY 컬럼이 자동 생성) -->
     <insert id="insertPrescriptionItem" parameterType="com.app.prescription.dto.PrescriptionItemDTO">
         INSERT INTO prescription_items (
             prescription_id,
@@ -66,8 +64,8 @@
                   WHERE pi.prescription_id = p.prescription_id
               )
             ORDER BY p.dispensed_date DESC NULLS LAST, p.prescription_id DESC
-        )
-        WHERE ROWNUM = 1
+        ) found
+        LIMIT 1
     </select>
 
     <!-- 4. 처방전의 약품 목록 (의약품 마스터 조인: medication_id) -->
@@ -80,7 +78,7 @@
             pi.daily_frequency AS dailyFrequency,
             pi.total_days AS totalDays,
             pi.usage_timing AS usageTiming,
-            NVL(m.item_name, '처방약품') AS itemName,
+            COALESCE(m.item_name, '처방약품') AS itemName,
             m.edi_code AS ediCode,
             m.class_name AS className,
             m.material_name AS materialName,
@@ -105,15 +103,15 @@
                 is_discontinued AS isDiscontinued
             FROM medications
             WHERE edi_code = #{ediCode}
-               OR INSTR(',' || REPLACE(edi_code, ' ', '') || ',', ',' || #{ediCode} || ',') > 0
+               OR STRPOS(',' || REPLACE(edi_code, ' ', '') || ',', ',' || #{ediCode} || ',') > 0
                OR edi_code LIKE '%' || #{ediCode} || '%'
             ORDER BY CASE 
                 WHEN edi_code = #{ediCode} THEN 1
-                WHEN INSTR(',' || REPLACE(edi_code, ' ', '') || ',', ',' || #{ediCode} || ',') > 0 THEN 2
+                WHEN STRPOS(',' || REPLACE(edi_code, ' ', '') || ',', ',' || #{ediCode} || ',') > 0 THEN 2
                 ELSE 3 
             END
-        )
-        WHERE ROWNUM = 1
+        ) found
+        LIMIT 1
     </select>
 
     <!-- 6. OCR로 추출된 약품명으로 의약품 DB 검색/매칭 (EDI 미인식 또는 미존재 시 Fallback, medications 테이블 읽기 전용) -->
@@ -127,15 +125,15 @@
                 class_name AS className,
                 is_discontinued AS isDiscontinued
             FROM medications
-            WHERE INSTR(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')), LOWER(REGEXP_REPLACE(#{keyword}, '[[:space:]]', ''))) > 0
+            WHERE STRPOS(LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')), NULLIF(LOWER(REGEXP_REPLACE(#{keyword}, '[[:space:]]', '', 'g')), '')) > 0
                OR item_name LIKE '%' || #{keyword} || '%'
             ORDER BY CASE 
-                WHEN LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '')) = LOWER(REGEXP_REPLACE(#{keyword}, '[[:space:]]', '')) THEN 1
+                WHEN LOWER(REGEXP_REPLACE(item_name, '[[:space:]]', '', 'g')) = LOWER(REGEXP_REPLACE(#{keyword}, '[[:space:]]', '', 'g')) THEN 1
                 WHEN item_name LIKE #{keyword} || '%' THEN 2
                 ELSE 3 
             END
-        )
-        WHERE ROWNUM = 1
+        ) found
+        LIMIT 1
     </select>
 
     <!-- 7. 처방전 마스터 삭제 (트랜잭션 실패 시 고아 데이터 정리 및 삭제 기능용) -->
@@ -185,15 +183,15 @@
         UPDATE prescriptions
         SET dispensed_date = #{dispensedDate, jdbcType=DATE},
             total_days = #{totalDays, jdbcType=INTEGER},
-            ai_summary_json = #{aiSummaryJson, jdbcType=CLOB},
+            ai_summary_json = #{aiSummaryJson, jdbcType=VARCHAR},
             has_discontinued_drug = #{hasDiscontinuedDrug, jdbcType=INTEGER}
         WHERE prescription_id = #{prescriptionId}
     </update>
 
-    <!-- 10-1. 처방전 AI 가이드 및 요약 JSON 단독 갱신 (CLOB) -->
+    <!-- 10-1. 처방전 AI 가이드 및 요약 JSON 단독 갱신 (TEXT) -->
     <update id="updateAiSummaryJson" parameterType="map">
         UPDATE prescriptions
-        SET ai_summary_json = #{aiSummaryJson, jdbcType=CLOB}
+        SET ai_summary_json = #{aiSummaryJson, jdbcType=VARCHAR}
         WHERE prescription_id = #{prescriptionId}
     </update>
 

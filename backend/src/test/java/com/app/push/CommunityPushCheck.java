@@ -208,9 +208,9 @@ public class CommunityPushCheck {
             "leaseUntil", Timestamp.from(START.plusSeconds(45)), "claimToken", "test");
         String pending = configuration.getMappedStatement("com.app.push.CommunityPushDao.pending").getBoundSql(params).getSql();
         check(pending.contains("n.user_id=p.user_id") && pending.contains("n.read_at IS NULL"), "수신자와 기기 소유권·읽음 조건 SQL");
-        check(pending.contains("CAST(p.community_started_at AS DATE)") && !pending.contains("CAST(p.created_at AS DATE)"), "커뮤니티 UTC 참여 시각 기준. 예전 구독 시각의 시간대와 분리");
+        check(pending.contains("DATE_TRUNC('second', p.community_started_at)") && !pending.contains("DATE_TRUNC('second', p.created_at)"), "커뮤니티 UTC 참여 시각 기준. 예전 구독 시각의 시간대와 분리");
         check(pending.contains("'ADMIN_REPORT'") && pending.contains("'COMMENT_REPLY'") && !pending.contains("'INVITATION'"), "커뮤니티·관리자 이벤트만 허용");
-        check(pending.contains("CAST(u.is_admin AS VARCHAR2(10))"), "관리자 권한을 회수한 계정의 신고 알림 제외");
+        check(pending.contains("CAST(u.is_admin AS VARCHAR(10))"), "관리자 권한을 회수한 계정의 신고 알림 제외");
         String claim = configuration.getMappedStatement("com.app.push.CommunityPushDao.claim").getBoundSql(params).getSql();
         check(claim.contains("attempts < 3") && claim.contains("lease_until <=") && claim.contains("p.user_id=?"), "조건부 임대 획득·재시도·소유권 SQL");
         var eligibility = configuration.getMappedStatement("com.app.push.CommunityPushDao.eligible");

@@ -49,7 +49,7 @@ public class ManagementCheck {
   var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));var file=args.length>1?Path.of(args[1]):base.resolve("src/main/resources/mybatis/mapper/guide/guide_mapper.xml");
   try(var in=Files.newInputStream(file)){new XMLMapperBuilder(in,config,file.toString(),config.getSqlFragments()).parse();}
   try(var session=new SqlSessionFactoryBuilder().build(config).openSession()){
-   var real=new MedicationGuideDao(session);check(real.collection(-1).isEmpty(),"real Oracle collection SQL and state schema");
+   var real=new MedicationGuideDao(session);check(real.collection(-1).isEmpty(),"real DB collection SQL and state schema");
   }
   var controller=new com.app.guide.controller.MedicationManagementController(service);
   check(controller.collection(RegisteredGuideCheck.request(null)).getStatusCode().value()==401,"anonymous collection denied");
@@ -61,14 +61,14 @@ public class ManagementCheck {
   var bound=config.getMappedStatement("com.app.guide.dao.MedicationGuideDao.collection").getBoundSql(Map.of("userId",11L));
   String sql=bound.getSql();
   String fixture="""
-   WITH today AS (SELECT TRUNC(SYSDATE + (9/24)) d FROM dual),
+   WITH today AS (SELECT CAST(kst_now() AS DATE) d),
    prescriptions AS (SELECT 1 prescription_id,11 user_id,d dispensed_date FROM today UNION ALL SELECT 2,11,d-3 FROM today UNION ALL SELECT 3,11,d+1 FROM today UNION ALL SELECT 4,22,d FROM today),
-   prescription_items AS (SELECT 1 item_id,1 prescription_id,'M' medication_id,1 total_days,'meal' usage_timing FROM dual UNION ALL SELECT 2,2,'M',1,'meal' FROM dual UNION ALL SELECT 3,3,'M',1,'meal' FROM dual UNION ALL SELECT 4,4,'M',1,'meal' FROM dual),
-   medications AS (SELECT 'M' medication_id,'fixture' item_name,'maker' entp_name,'Alpha' material_name,CAST(NULL AS VARCHAR2(100)) item_image_url FROM dual),
-   cabinet_medications AS (SELECT 1 cabinet_id,11 user_id,'M' medication_id FROM dual UNION ALL SELECT 2,22,'M' FROM dual UNION ALL SELECT 3,11,'M' FROM dual UNION ALL SELECT 4,11,'M' FROM dual UNION ALL SELECT 5,11,'M' FROM dual),
-   routine_medications AS (SELECT 1 routine_id,11 user_id,CAST(NULL AS VARCHAR2(20)) medication_id,'supplement' supplement_name,'08:00' take_time,'note' notes,'ACTIVE' status FROM dual UNION ALL SELECT 2,11,NULL,'ended','08:00','note','ENDED' FROM dual UNION ALL SELECT 3,11,NULL,'paused','08:00','note','PAUSED' FROM dual UNION ALL SELECT 4,11,NULL,'manual pause','08:00','note','ACTIVE' FROM dual),
-   schedules AS (SELECT 11 user_id,1 cabinet_id,CAST(NULL AS NUMBER) routine_id FROM dual UNION ALL SELECT 11,3,NULL FROM dual UNION ALL SELECT 11,5,NULL FROM dual UNION ALL SELECT 11,NULL,1 FROM dual UNION ALL SELECT 11,NULL,4 FROM dual),
-   medication_use_states AS (SELECT 11 user_id,'C:3' registration_id,'ACTIVE' use_status FROM dual UNION ALL SELECT 11,'C:4','ENDED' FROM dual UNION ALL SELECT 11,'C:5','PAUSED' FROM dual UNION ALL SELECT 11,'R:3','ACTIVE' FROM dual UNION ALL SELECT 11,'R:4','PAUSED' FROM dual UNION ALL SELECT 11,'P:2','ACTIVE' FROM dual UNION ALL SELECT 22,'C:1','STORED' FROM dual)
+   prescription_items AS (SELECT 1 item_id,1 prescription_id,'M' medication_id,1 total_days,'meal' usage_timing UNION ALL SELECT 2,2,'M',1,'meal' UNION ALL SELECT 3,3,'M',1,'meal' UNION ALL SELECT 4,4,'M',1,'meal'),
+   medications AS (SELECT 'M' medication_id,'fixture' item_name,'maker' entp_name,'Alpha' material_name,CAST(NULL AS VARCHAR(100)) item_image_url),
+   cabinet_medications AS (SELECT 1 cabinet_id,11 user_id,'M' medication_id UNION ALL SELECT 2,22,'M' UNION ALL SELECT 3,11,'M' UNION ALL SELECT 4,11,'M' UNION ALL SELECT 5,11,'M'),
+   routine_medications AS (SELECT 1 routine_id,11 user_id,CAST(NULL AS VARCHAR(20)) medication_id,'supplement' supplement_name,'08:00' take_time,'note' notes,'ACTIVE' status UNION ALL SELECT 2,11,NULL,'ended','08:00','note','ENDED' UNION ALL SELECT 3,11,NULL,'paused','08:00','note','PAUSED' UNION ALL SELECT 4,11,NULL,'manual pause','08:00','note','ACTIVE'),
+   schedules AS (SELECT 11 user_id,1 cabinet_id,CAST(NULL AS BIGINT) routine_id UNION ALL SELECT 11,3,NULL UNION ALL SELECT 11,5,NULL UNION ALL SELECT 11,NULL,1 UNION ALL SELECT 11,NULL,4),
+   medication_use_states AS (SELECT 11 user_id,'C:3' registration_id,'ACTIVE' use_status UNION ALL SELECT 11,'C:4','ENDED' UNION ALL SELECT 11,'C:5','PAUSED' UNION ALL SELECT 11,'R:3','ACTIVE' UNION ALL SELECT 11,'R:4','PAUSED' UNION ALL SELECT 11,'P:2','ACTIVE' UNION ALL SELECT 22,'C:1','STORED')
    """;
   try(var connection=ds.getConnection();var st=connection.prepareStatement(fixture+sql)){
    for(int i=1;i<=bound.getParameterMappings().size();i++)st.setLong(i,11L);
@@ -95,7 +95,7 @@ public class ManagementCheck {
    check(candidates(connection,config,fixture,11,"P:2","ACTIVE")==0&&candidates(connection,config,fixture,11,"P:3","ACTIVE")==0,"expired and future prescription restrictions preserved");
    check(candidates(connection,config,fixture,11,"P:1","STORED")==0&&candidates(connection,config,fixture,11,"R:1","STORED")==0,"prescription and routine cannot use cabinet stored status");
   }
-  System.out.println("PASS: "+checks+" management comparison, state and read-only Oracle checks");
+  System.out.println("PASS: "+checks+" management comparison, state and read-only DB checks");
  }
  static int candidates(Connection connection,Configuration config,String fixture,long userId,String registrationId,String status)throws Exception{
   var params=Map.of("userId",userId,"registrationId",registrationId,"status",status);

@@ -194,11 +194,11 @@ public class ScheduleDeletionCheck {
         try(var in=Files.newInputStream(mapper)) { new XMLMapperBuilder(in,config,mapper.toString(),config.getSqlFragments()).parse(); }
         String pause=config.getMappedStatement("schedule.pausePrescriptionItems").getBoundSql(Map.of("userId",11L,"prescriptionId",5L)).getSql().replaceAll("\\s+"," ");
         check(pause.contains("MERGE INTO medication_use_states")&&pause.contains("p.user_id = ? AND p.prescription_id = ?"),"pause persists only owned prescription item states");
-        check(pause.contains("'P:' || TO_CHAR(i.item_id)")&&pause.contains("state.use_status = 'PAUSED'"),"existing P:item registration convention is reused");
+        check(pause.contains("'P:' || CAST(i.item_id AS TEXT)")&&pause.contains("SET use_status = 'PAUSED'"),"existing P:item registration convention is reused");
         String cancel=config.getMappedStatement("schedule.cancelPrescriptionSchedule").getBoundSql(1L).getSql();
         check(cancel.contains("alarm_enabled = -1")&&cancel.contains("prescription_id IS NOT NULL"),"single prescription deletion leaves a cancellation marker");
         String summary=config.getMappedStatement("schedule.selectMonthlyScheduleSummary").getBoundSql(Map.of("userId",11L,"yearMonth","2026-10")).getSql();
-        check(summary.contains("state.use_status != 'ACTIVE'")&&summary.contains("NVL(s.alarm_enabled, 1) != -1"),"monthly summary excludes paused prescriptions and cancellation rows");
+        check(summary.contains("state.use_status != 'ACTIVE'")&&summary.contains("COALESCE(s.alarm_enabled, 1) != -1"),"monthly summary excludes paused prescriptions and cancellation rows");
         String inactive=config.getMappedStatement("schedule.selectInactivePrescriptionItemIds").getBoundSql(11L).getSql();
         check(inactive.contains("p.user_id = ?")&&inactive.contains("state.user_id = p.user_id"),"daily state lookup remains scoped to the current user");
 

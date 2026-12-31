@@ -30,7 +30,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /**
  * 표시 시각의 24시간제·한국 시각 계약을 점검한다.
- * --oracle-readonly는 실제 응답 SQL의 날짜 표현식을 가상 DATE 값에만 적용한다.
+ * --db-readonly는 실제 응답 SQL의 날짜 표현식을 가상 DATE 값에만 적용한다.
  * 개인 자료 조회, INSERT, UPDATE, ALTER SESSION은 실행하지 않는다.
  */
 public class DisplayTimeCheck {
@@ -90,14 +90,14 @@ public class DisplayTimeCheck {
                 &&!expression.sql().contains("9/24"),expression.source()+" converts UTC storage to Seoul exactly once");
         }
         jacksonChecks();
-        boolean oracle=Arrays.asList(args).contains("--oracle-readonly");
-        if(oracle) {
-            try { oracleChecks(backend,expressions); }
+        boolean database=Arrays.asList(args).contains("--db-readonly");
+        if(database) {
+            try { databaseChecks(backend,expressions); }
             catch(SQLException error) {
                 throw new AssertionError("Read-only display time fixture failed: code="+error.getErrorCode()+", SQLState="+error.getSQLState());
             }
         }
-        System.out.println("PASS: "+checks+" display time checks ("+(oracle?"including read-only Oracle boundaries":"offline")+")");
+        System.out.println("PASS: "+checks+" display time checks ("+(database?"including read-only DB boundaries":"offline")+")");
     }
 
     private static List<DisplayExpression> expressions(String source,String sql) {
@@ -175,14 +175,14 @@ public class DisplayTimeCheck {
         }
     }
 
-    private static void oracleChecks(Path backend,List<DisplayExpression> expressions) throws Exception {
+    private static void databaseChecks(Path backend,List<DisplayExpression> expressions) throws Exception {
         var properties=new Properties();
         try(var reader=Files.newBufferedReader(backend.resolve("src/main/resources/config/db.properties"))) { properties.load(reader); }
         var dataSource=new UnpooledDataSource(properties.getProperty("jdbc.driver"),properties.getProperty("jdbc.url"),properties.getProperty("jdbc.username"),properties.getProperty("jdbc.password"));
         var fixtureSql=new StringBuilder();
         for(int i=0;i<FIXTURES.size();i++) {
             if(i>0)fixtureSql.append(" UNION ALL ");
-            fixtureSql.append("SELECT ").append(i).append(" fixture_id,TO_DATE(?,'YYYY-MM-DD HH24:MI:SS') stored_at FROM dual");
+            fixtureSql.append("SELECT ").append(i).append(" fixture_id,CAST(? AS TIMESTAMP) stored_at");
         }
         try(Connection connection=dataSource.getConnection()) {
             for(var expression:expressions) {

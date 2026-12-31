@@ -19,7 +19,7 @@ import com.app.push.PushDao;
 import com.app.push.PushSafety;
 import com.app.push.PushSubscription;
 
-/** 실제 Oracle과 MyBatis SQL 검증. 임시 구독·전송 행은 전체 롤백, 푸시는 전송하지 않음 */
+/** 실제 DB과 MyBatis SQL 검증. 임시 구독·전송 행은 전체 롤백, 푸시는 전송하지 않음 */
 public class PushDatabaseCheck {
     private static int assertions;
     public static void main(String[] args) throws Exception {

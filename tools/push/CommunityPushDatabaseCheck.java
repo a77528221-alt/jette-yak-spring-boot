@@ -25,7 +25,7 @@ import com.app.push.PushDao;
 import com.app.push.PushSafety;
 import com.app.push.PushSubscription;
 
-/** 실제 Oracle 회귀 검증. 미래 시각의 임시 행만 생성해 기존 알림과 분리, 외부 전송 없이 전부 롤백 */
+/** 실제 DB 회귀 검증. 미래 시각의 임시 행만 생성해 기존 알림과 분리, 외부 전송 없이 전부 롤백 */
 public class CommunityPushDatabaseCheck {
     private static int assertions;
     private static final Instant NOW = Instant.parse("2099-01-01T00:10:00Z");
@@ -49,7 +49,7 @@ public class CommunityPushDatabaseCheck {
         CommunityPushDao queue = new CommunityPushDao(session);
         JdbcTemplate jdbc = new JdbcTemplate(source);
         check(queue.schemaReady(), "community queue schema available");
-        Long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE push_enabled IS NULL OR UPPER(TRIM(CAST(push_enabled AS VARCHAR2(10)))) IN ('1','Y','TRUE') ORDER BY CASE WHEN UPPER(TRIM(CAST(is_admin AS VARCHAR2(10)))) IN ('1','Y','YES','TRUE','ADMIN') THEN 0 ELSE 1 END,user_id FETCH FIRST 1 ROW ONLY", Long.class);
+        Long owner = jdbc.queryForObject("SELECT user_id FROM users WHERE push_enabled IS NULL OR UPPER(TRIM(CAST(push_enabled AS VARCHAR(10)))) IN ('1','Y','TRUE') ORDER BY CASE WHEN UPPER(TRIM(CAST(is_admin AS VARCHAR(10)))) IN ('1','Y','YES','TRUE','ADMIN') THEN 0 ELSE 1 END,user_id FETCH FIRST 1 ROW ONLY", Long.class);
         if (owner == null) throw new IllegalStateException("An existing enabled account is required; no user settings were changed");
         String marker = "QA community push rollback " + UUID.randomUUID();
         String endpoint = "https://fcm.googleapis.com/fcm/send/local-community-check-" + UUID.randomUUID();
@@ -82,7 +82,7 @@ public class CommunityPushDatabaseCheck {
             queue.enqueue(NOW, CUTOFF);
             List<CommunityPushDelivery> pending = queue.pending(NOW, CUTOFF).stream()
                 .filter(row -> device.getSubscriptionId().equals(row.getSubscriptionId())).toList();
-            String adminFlag = jdbc.queryForObject("SELECT CAST(is_admin AS VARCHAR2(10)) FROM users WHERE user_id=?", String.class, owner);
+            String adminFlag = jdbc.queryForObject("SELECT CAST(is_admin AS VARCHAR(10)) FROM users WHERE user_id=?", String.class, owner);
             boolean isAdmin = adminFlag != null && List.of("1", "Y", "YES", "TRUE", "ADMIN").contains(adminFlag.trim().toUpperCase(java.util.Locale.ROOT));
             int expected = isAdmin ? 7 : 6;
             check(pending.size() == expected, "supported types only; old, before-subscription, read, self, unknown and non-admin excluded");
@@ -93,13 +93,13 @@ public class CommunityPushDatabaseCheck {
             check(owner.equals(first.getUserId()) && endpoint.equals(first.getEndpoint()), "queue maps only recipient's device");
             check(queue.eligible(first, NOW, CUTOFF), "recipient and device remain eligible");
             // 값 변경은 이 롤백 전용 트랜잭션 안에서만 보임. 다른 요청·발송기에는 기존 설정 유지
-            String pushFlag = jdbc.queryForObject("SELECT CAST(push_enabled AS VARCHAR2(10)) FROM users WHERE user_id=?", String.class, owner);
+            String pushFlag = jdbc.queryForObject("SELECT CAST(push_enabled AS VARCHAR(10)) FROM users WHERE user_id=?", String.class, owner);
             jdbc.update("UPDATE users SET push_enabled=0 WHERE user_id=?", owner);
             check(!queue.eligible(first, NOW, CUTOFF), "global notification off blocks queued delivery");
-            jdbc.update("UPDATE users SET push_enabled=? WHERE user_id=?", pushFlag, owner);
+            jdbc.update("UPDATE users SET push_enabled=CAST(? AS SMALLINT) WHERE user_id=?", pushFlag, owner);
             if (isAdmin) {
                 CommunityPushDelivery admin = pending.stream().filter(row -> "ADMIN_REPORT".equals(row.getNotificationType())).findFirst().orElseThrow();
-                jdbc.update("UPDATE users SET is_admin=0 WHERE user_id=?", owner);
+                jdbc.update("UPDATE users SET is_admin='0' WHERE user_id=?", owner);
                 check(!queue.eligible(admin, NOW, CUTOFF), "revoked administrator cannot receive queued report notification");
                 check(queue.eligible(first, NOW, CUTOFF), "revoking admin does not suppress ordinary community notifications");
                 jdbc.update("UPDATE users SET is_admin=? WHERE user_id=?", adminFlag, owner);
@@ -118,20 +118,20 @@ public class CommunityPushDatabaseCheck {
             CommunityPushDelivery retry = pending.stream().filter(row -> row.getNotificationId() != firstId).findFirst().orElseThrow();
             String attempt = queue.claim(retry, NOW, CUTOFF);
             queue.finish(retry, attempt, false, true, NOW);
-            check(queue.claim(retry, NOW.plusSeconds(29), CUTOFF) == null, "retry backoff enforced in Oracle");
+            check(queue.claim(retry, NOW.plusSeconds(29), CUTOFF) == null, "retry backoff enforced in DB");
             attempt = queue.claim(retry, NOW.plusSeconds(30), CUTOFF);
             check(attempt != null, "second attempt allowed after 30 seconds");
             queue.finish(retry, attempt, false, true, NOW.plusSeconds(30));
             attempt = queue.claim(retry, NOW.plusSeconds(60), CUTOFF);
             check(attempt != null, "third attempt allowed");
             queue.finish(retry, attempt, false, true, NOW.plusSeconds(60));
-            check(queue.claim(retry, NOW.plusSeconds(90), CUTOFF) == null, "fourth attempt blocked in Oracle");
+            check(queue.claim(retry, NOW.plusSeconds(90), CUTOFF) == null, "fourth attempt blocked in DB");
             check("FAILED".equals(jdbc.queryForObject("SELECT status FROM community_push_deliveries WHERE notification_id=? AND subscription_id=?", String.class, retry.getNotificationId(), retry.getSubscriptionId())), "exhausted retry stored as final failure");
             CommunityPushDelivery leased = pending.stream().filter(row -> !row.getNotificationId().equals(first.getNotificationId()) && !row.getNotificationId().equals(retry.getNotificationId())).findFirst().orElseThrow();
             check(queue.claim(leased, NOW, CUTOFF) != null, "separate notification has independent lease");
             check(queue.claim(leased, NOW.plusSeconds(46), CUTOFF) != null, "abandoned lease recovered after timeout");
 
-            jdbc.update("UPDATE user_notifications SET read_at=CAST(? AS DATE) WHERE notification_id=?", utc(NOW), leased.getNotificationId());
+            jdbc.update("UPDATE user_notifications SET read_at=CAST(? AS TIMESTAMP(0)) WHERE notification_id=?", utc(NOW), leased.getNotificationId());
             check(!queue.eligible(leased, NOW, CUTOFF), "read while waiting blocks delivery");
             jdbc.update("UPDATE user_notifications SET read_at=NULL WHERE notification_id=?", leased.getNotificationId());
             check(!queue.eligible(leased, NOW.plusSeconds(601), NOW.plusSeconds(1)), "notification older than ten minutes excluded");
@@ -139,17 +139,17 @@ public class CommunityPushDatabaseCheck {
             check(jdbc.queryForObject("SELECT COUNT(*) FROM community_push_deliveries WHERE notification_id=?", Integer.class, leased.getNotificationId()) == 0, "notification deletion cascades to delivery record");
             check(devices.removeOwned(owner, device.getEndpointHash()) == 1, "recipient can unlink temporary device");
             check(jdbc.queryForObject("SELECT COUNT(*) FROM community_push_deliveries WHERE subscription_id=?", Integer.class, device.getSubscriptionId()) == 0, "device deletion cascades to queue");
-            // 주입한 미래 시각 외에도 기존 알림과 같은 실제 SYSDATE 저장값을 대조해 JVM 한국 시간대의 +9시간 바인딩 누락 방지
+            // 주입한 미래 시각 외에도 기존 알림과 같은 실제 utc_now() 저장값을 대조해 JVM 한국 시간대의 +9시간 바인딩 누락 방지
             devices.insert(input);
             PushSubscription currentDevice = devices.find(input.getEndpointHash());
-            check(jdbc.queryForObject("SELECT CASE WHEN community_started_at BETWEEN SYS_EXTRACT_UTC(SYSTIMESTAMP)-INTERVAL '1' MINUTE AND SYS_EXTRACT_UTC(SYSTIMESTAMP)+INTERVAL '1' MINUTE THEN 1 ELSE 0 END FROM user_push_subscriptions WHERE subscription_id=?", Integer.class, currentDevice.getSubscriptionId()) == 1, "fresh subscription community start defaults to UTC now");
-            jdbc.update("UPDATE user_push_subscriptions SET community_started_at=SYS_EXTRACT_UTC(SYSTIMESTAMP)-INTERVAL '1' MINUTE WHERE subscription_id=?", currentDevice.getSubscriptionId());
-            Long realTimeId = jdbc.queryForObject("SELECT user_notifications_seq.NEXTVAL FROM dual", Long.class);
-            jdbc.update("INSERT INTO user_notifications(notification_id,user_id,notification_type,title,content,created_at) VALUES(?,?,'POST_COMMENT',?,? ,SYSDATE)", realTimeId, owner, marker, "Uncommitted clock check");
+            check(jdbc.queryForObject("SELECT CASE WHEN community_started_at BETWEEN (statement_timestamp() AT TIME ZONE 'UTC')-INTERVAL '1' MINUTE AND (statement_timestamp() AT TIME ZONE 'UTC')+INTERVAL '1' MINUTE THEN 1 ELSE 0 END FROM user_push_subscriptions WHERE subscription_id=?", Integer.class, currentDevice.getSubscriptionId()) == 1, "fresh subscription community start defaults to UTC now");
+            jdbc.update("UPDATE user_push_subscriptions SET community_started_at=(statement_timestamp() AT TIME ZONE 'UTC')-INTERVAL '1' MINUTE WHERE subscription_id=?", currentDevice.getSubscriptionId());
+            Long realTimeId = jdbc.queryForObject("SELECT NEXTVAL('user_notifications_seq')", Long.class);
+            jdbc.update("INSERT INTO user_notifications(notification_id,user_id,notification_type,title,content,created_at) VALUES(?,?,'POST_COMMENT',?,? ,utc_now())", realTimeId, owner, marker, "Uncommitted clock check");
             CommunityPushDelivery current = new CommunityPushDelivery();
             current.setSubscriptionId(currentDevice.getSubscriptionId()); current.setUserId(owner); current.setNotificationId(realTimeId);
             Instant actualNow = Instant.now().plusSeconds(2);
-            check(queue.eligible(current, actualNow, actualNow.minusSeconds(600)), "real SYSDATE event eligible regardless of JVM local timezone");
+            check(queue.eligible(current, actualNow, actualNow.minusSeconds(600)), "real utc_now() event eligible regardless of JVM local timezone");
             return null;
         });
         check(jdbc.queryForObject("SELECT COUNT(*) FROM user_notifications WHERE title=?", Integer.class, marker) == 0, "temporary notifications rolled back");
@@ -158,8 +158,8 @@ public class CommunityPushDatabaseCheck {
     }
 
     private static long notification(JdbcTemplate jdbc, long userId, String marker, String type, Instant created, Long actor, boolean read) {
-        Long id = jdbc.queryForObject("SELECT user_notifications_seq.NEXTVAL FROM dual", Long.class);
-        jdbc.update("INSERT INTO user_notifications(notification_id,user_id,actor_id,notification_type,title,content,created_at,read_at) VALUES(?,?,?,?,?,?,CAST(? AS DATE),CAST(? AS DATE))",
+        Long id = jdbc.queryForObject("SELECT NEXTVAL('user_notifications_seq')", Long.class);
+        jdbc.update("INSERT INTO user_notifications(notification_id,user_id,actor_id,notification_type,title,content,created_at,read_at) VALUES(?,?,?,?,?,?,CAST(? AS TIMESTAMP(0)),CAST(? AS TIMESTAMP(0)))",
             id, userId, actor, type, marker, "No external notification; rollback check", utc(created), read ? utc(created) : null);
         return id;
     }

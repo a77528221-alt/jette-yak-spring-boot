@@ -35,9 +35,9 @@
             TO_CHAR(updated_at, 'YYYY-MM-DD HH24:MI:SS') AS updated_at
         FROM medication_interactions
         WHERE taboo_type IN (1, 2, 3, 4) AND (
-            LOWER(REGEXP_REPLACE(ingr_a_name, '[[:space:]]', '')) IN
+            LOWER(REGEXP_REPLACE(ingr_a_name, '[[:space:]]', '', 'g')) IN
             <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
-            OR (taboo_type = 4 AND LOWER(REGEXP_REPLACE(ingr_b_name, '[[:space:]]', '')) IN
+            OR (taboo_type = 4 AND LOWER(REGEXP_REPLACE(ingr_b_name, '[[:space:]]', '', 'g')) IN
             <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>)
         )
         ORDER BY taboo_type, ingr_a_name, ingr_b_name, grade, age_base, taboo_effect, updated_at
@@ -75,14 +75,14 @@
         FROM medication_interactions d
         JOIN ingredient_aliases ia
           ON ia.verified = 1
-         AND ia.normalized_alias = LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', ''))
+         AND ia.normalized_alias = LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', '', 'g'))
         WHERE d.taboo_type IN (1, 2, 3, 4)
         UNION ALL
         SELECT ib.ingredient_id
         FROM medication_interactions d
         JOIN ingredient_aliases ib
           ON ib.verified = 1
-         AND ib.normalized_alias = LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', ''))
+         AND ib.normalized_alias = LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', '', 'g'))
         WHERE d.taboo_type = 4 AND d.ingr_b_name IS NOT NULL
     </sql>
     <select id="findDurByIngredientIds" parameterType="map" resultMap="dur" timeout="10">
@@ -92,17 +92,17 @@
         WHERE d.taboo_type IN (1,2,3,4) AND (EXISTS (
             SELECT 1 FROM ingredient_aliases ia
             WHERE ia.verified=1
-              AND ia.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', ''))
+              AND ia.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_a_name), '[[:space:][:punct:]]', '', 'g'))
               AND ia.ingredient_id IN
               <foreach collection="ingredientIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ) OR (d.taboo_type=4 AND EXISTS (
             SELECT 1 FROM ingredient_aliases ib
             WHERE ib.verified=1
-              AND ib.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', ''))
+              AND ib.normalized_alias=LOWER(REGEXP_REPLACE(TRIM(d.ingr_b_name), '[[:space:][:punct:]]', '', 'g'))
               AND ib.ingredient_id IN
               <foreach collection="ingredientIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         )))
-        <!-- DISTINCT 결과에 선택한 표현식으로 정렬해 Oracle ORA-01791 방지 -->
+        <!-- DISTINCT 결과에 선택한 표현식으로 정렬 (DISTINCT 조회의 규칙) -->
         ORDER BY d.taboo_type, d.ingr_a_name, d.ingr_b_name, d.grade, d.age_base, d.taboo_effect,
                  TO_CHAR(d.updated_at, 'YYYY-MM-DD HH24:MI:SS')
     </select>
@@ -125,32 +125,32 @@
     </resultMap>
     <select id="findRegistered" parameterType="map" resultMap="registered" timeout="10">
         SELECT * FROM (
-            SELECT 'P:' || TO_CHAR(i.item_id) AS registration_id, 'PRESCRIPTION' AS source,
+            SELECT 'P:' || CAST(i.item_id AS TEXT) AS registration_id, 'PRESCRIPTION' AS source,
                 m.medication_id, m.item_name, m.entp_name,
                 TO_CHAR(p.dispensed_date, 'YYYY-MM-DD') AS start_date,
-                TO_CHAR(TRUNC(p.dispensed_date) + i.total_days - 1, 'YYYY-MM-DD') AS end_date,
-                i.usage_timing AS notes, CAST(NULL AS VARCHAR2(5)) AS take_time
+                TO_CHAR(p.dispensed_date + i.total_days - 1, 'YYYY-MM-DD') AS end_date,
+                i.usage_timing AS notes, CAST(NULL AS VARCHAR(5)) AS take_time
             FROM prescriptions p
             JOIN prescription_items i ON i.prescription_id = p.prescription_id
             JOIN medications m ON m.medication_id = i.medication_id
             WHERE p.user_id = #{userId}
-              AND TRUNC(p.dispensed_date) &lt;= TRUNC(SYSDATE + (9/24))
-              AND TRUNC(p.dispensed_date) + i.total_days &gt; TRUNC(SYSDATE + (9/24))
+              AND p.dispensed_date &lt;= CAST(kst_now() AS DATE)
+              AND p.dispensed_date + i.total_days &gt; CAST(kst_now() AS DATE)
             UNION ALL
-            SELECT 'C:' || TO_CHAR(c.cabinet_id), 'CABINET', m.medication_id, m.item_name, m.entp_name,
-                CAST(NULL AS VARCHAR2(10)), CAST(NULL AS VARCHAR2(10)), CAST(NULL AS VARCHAR2(500)), CAST(NULL AS VARCHAR2(5))
+            SELECT 'C:' || CAST(c.cabinet_id AS TEXT), 'CABINET', m.medication_id, m.item_name, m.entp_name,
+                CAST(NULL AS VARCHAR(10)), CAST(NULL AS VARCHAR(10)), CAST(NULL AS VARCHAR(500)), CAST(NULL AS VARCHAR(5))
             FROM cabinet_medications c JOIN medications m ON m.medication_id = c.medication_id
             WHERE c.user_id = #{userId}
               AND EXISTS (SELECT 1 FROM schedules s WHERE s.cabinet_id = c.cabinet_id AND s.user_id = #{userId})
             UNION ALL
-            SELECT 'R:' || TO_CHAR(r.routine_id), 'ROUTINE', r.medication_id, NVL(m.item_name,r.supplement_name),
-                m.entp_name, CAST(NULL AS VARCHAR2(10)), CAST(NULL AS VARCHAR2(10)), r.notes, r.take_time
+            SELECT 'R:' || CAST(r.routine_id AS TEXT), 'ROUTINE', r.medication_id, COALESCE(m.item_name,r.supplement_name),
+                m.entp_name, CAST(NULL AS VARCHAR(10)), CAST(NULL AS VARCHAR(10)), r.notes, r.take_time
             FROM routine_medications r
             LEFT JOIN medications m ON m.medication_id=r.medication_id
             WHERE r.user_id = #{userId}
               AND (r.status IS NULL OR r.status != 'ENDED')
               AND EXISTS (SELECT 1 FROM schedules s WHERE s.routine_id = r.routine_id AND s.user_id = #{userId})
-        ) ORDER BY CASE source WHEN 'PRESCRIPTION' THEN 1 WHEN 'CABINET' THEN 2 ELSE 3 END,
+        ) registered ORDER BY CASE source WHEN 'PRESCRIPTION' THEN 1 WHEN 'CABINET' THEN 2 ELSE 3 END,
             item_name, registration_id
     </select>
 
@@ -162,26 +162,26 @@
         <result column="item_image_url" property="itemImageUrl" />
     </resultMap>
     <sql id="ownedRegistrations">
-        SELECT 'P:' || TO_CHAR(i.item_id) registration_id, 'PRESCRIPTION' source,
+        SELECT 'P:' || CAST(i.item_id AS TEXT) registration_id, 'PRESCRIPTION' source,
             m.medication_id, m.item_name, m.entp_name, m.material_name, m.item_image_url,
             TO_CHAR(p.dispensed_date, 'YYYY-MM-DD') start_date,
-            TO_CHAR(TRUNC(p.dispensed_date)+i.total_days-1,'YYYY-MM-DD') end_date,
-            i.usage_timing notes, CAST(NULL AS VARCHAR2(5)) take_time,
-            TRUNC(p.dispensed_date)+i.total_days-TRUNC(SYSDATE + (9/24)) days_remaining,
+            TO_CHAR(p.dispensed_date+i.total_days-1,'YYYY-MM-DD') end_date,
+            i.usage_timing notes, CAST(NULL AS VARCHAR(5)) take_time,
+            p.dispensed_date+i.total_days-CAST(kst_now() AS DATE) days_remaining,
             CASE WHEN p.dispensed_date IS NULL OR i.total_days IS NULL OR i.total_days &lt;= 0 THEN 'UNKNOWN'
-                 WHEN TRUNC(p.dispensed_date) &gt; TRUNC(SYSDATE + (9/24)) THEN 'UPCOMING'
-                 WHEN TRUNC(p.dispensed_date)+i.total_days &lt;= TRUNC(SYSDATE + (9/24)) THEN 'ENDED'
+                 WHEN p.dispensed_date &gt; CAST(kst_now() AS DATE) THEN 'UPCOMING'
+                 WHEN p.dispensed_date+i.total_days &lt;= CAST(kst_now() AS DATE) THEN 'ENDED'
                  ELSE 'CURRENT' END period_state,
             'ACTIVE' default_status
         FROM prescriptions p JOIN prescription_items i ON i.prescription_id=p.prescription_id
         JOIN medications m ON m.medication_id=i.medication_id WHERE p.user_id=#{userId}
         UNION ALL
-        SELECT 'C:' || TO_CHAR(c.cabinet_id),'CABINET',m.medication_id,m.item_name,m.entp_name,m.material_name,m.item_image_url,
+        SELECT 'C:' || CAST(c.cabinet_id AS TEXT),'CABINET',m.medication_id,m.item_name,m.entp_name,m.material_name,m.item_image_url,
             NULL,NULL,NULL,NULL,NULL,'CURRENT','STORED' default_status
         FROM cabinet_medications c JOIN medications m ON m.medication_id=c.medication_id WHERE c.user_id=#{userId}
         UNION ALL
-        SELECT 'R:' || TO_CHAR(r.routine_id),'ROUTINE',r.medication_id,
-            NVL(m.item_name, r.supplement_name),m.entp_name,m.material_name,m.item_image_url,
+        SELECT 'R:' || CAST(r.routine_id AS TEXT),'ROUTINE',r.medication_id,
+            COALESCE(m.item_name, r.supplement_name),m.entp_name,m.material_name,m.item_image_url,
             NULL,NULL,r.notes,r.take_time,NULL,
             CASE WHEN r.status='ENDED' THEN 'ENDED' ELSE 'CURRENT' END,
             CASE WHEN r.status='ENDED' THEN 'ENDED'
@@ -198,9 +198,9 @@
                         WHEN r.source='ROUTINE' AND NOT EXISTS (
                             SELECT 1 FROM schedules sch
                             WHERE sch.user_id = #{userId}
-                              AND sch.routine_id = TO_NUMBER(SUBSTR(r.registration_id, 3))
+                              AND 'R:' || CAST(sch.routine_id AS TEXT) = r.registration_id
                         ) THEN r.default_status
-                        ELSE NVL(s.use_status,r.default_status) END use_status
+                        ELSE COALESCE(s.use_status,r.default_status) END use_status
         FROM (<include refid="ownedRegistrations"/>) r
         LEFT JOIN medication_use_states s ON s.user_id=#{userId} AND s.registration_id=r.registration_id
         ORDER BY r.start_date DESC NULLS LAST,r.item_name,r.registration_id
@@ -211,9 +211,9 @@
                WHERE r.registration_id=#{registrationId} AND r.period_state NOT IN ('ENDED','UPCOMING')
                AND r.source IN ('PRESCRIPTION','ROUTINE') AND #{status} != 'STORED') v
         ON (s.user_id=v.user_id AND s.registration_id=v.registration_id)
-        WHEN MATCHED THEN UPDATE SET s.use_status=#{status},s.updated_at=(SYSDATE + (9/24))
+        WHEN MATCHED THEN UPDATE SET use_status=#{status},updated_at=kst_now()
         WHEN NOT MATCHED THEN INSERT (user_id,registration_id,use_status,updated_at)
-            VALUES (v.user_id,v.registration_id,#{status},(SYSDATE + (9/24)))
+            VALUES (v.user_id,v.registration_id,#{status},kst_now())
     </update>
     <delete id="deleteUseState" parameterType="map">
         DELETE FROM medication_use_states
@@ -221,8 +221,8 @@
     </delete>
     <update id="updateAiSummary" parameterType="map">
         UPDATE medications
-        SET ai_summary_json = #{aiSummaryJson, jdbcType=CLOB},
-            updated_at = (SYSDATE + (9/24))
+        SET ai_summary_json = #{aiSummaryJson, jdbcType=VARCHAR},
+            updated_at = kst_now()
         WHERE medication_id = #{medicationId}
     </update>
     <select id="findOverallGuide" parameterType="long" resultType="com.app.guide.dto.OverallGuideDto" timeout="10">
@@ -234,13 +234,13 @@
     </select>
     <update id="saveOverallGuide" parameterType="map">
         MERGE INTO medication_overall_guide g
-        USING (SELECT #{userId} AS user_id FROM dual) d
+        USING (SELECT #{userId} AS user_id) d
         ON (g.user_id = d.user_id)
         WHEN MATCHED THEN
-            UPDATE SET g.ai_guide = #{aiGuide, jdbcType=CLOB},
-                       g.med_updated_at = (SYSDATE + (9/24))
+            UPDATE SET ai_guide = #{aiGuide, jdbcType=VARCHAR},
+                       med_updated_at = kst_now()
         WHEN NOT MATCHED THEN
             INSERT (user_id, ai_guide, med_updated_at)
-            VALUES (#{userId}, #{aiGuide, jdbcType=CLOB}, (SYSDATE + (9/24)))
+            VALUES (#{userId}, #{aiGuide, jdbcType=VARCHAR}, kst_now())
     </update>
 </mapper>

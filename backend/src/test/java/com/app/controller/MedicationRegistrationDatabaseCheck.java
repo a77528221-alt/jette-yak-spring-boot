@@ -31,11 +31,11 @@ import com.app.mapper.UserMapper;
 import com.app.util.UserAccess;
 
 /**
- * 실제 Oracle의 약 등록·목록 조회를 확인하는 선택 실행 검사.
- * --oracle-rollback을 명시한 경우만 실행. 체험 계정의 합성 등록은 항상 롤백.
+ * 실제 DB의 약 등록·목록 조회를 확인하는 선택 실행 검사.
+ * --db-rollback을 명시한 경우만 실행. 체험 계정의 합성 등록은 항상 롤백.
  * 제품·사용자 원본, 일정, 알림에는 쓰지 않고 AI 학습·푸시 빈도 연결하지 않음.
  */
-public class MedicationRegistrationOracleCheck {
+public class MedicationRegistrationDatabaseCheck {
     private static int checks;
     private record GuideCache(String content, Timestamp updatedAt) {}
 
@@ -81,8 +81,8 @@ public class MedicationRegistrationOracleCheck {
     }
 
     public static void main(String[] args) throws Exception {
-        if (args.length != 2 || !"--oracle-rollback".equals(args[1])) {
-            System.out.println("SKIP: supply backend path and --oracle-rollback for the optional Oracle check");
+        if (args.length != 2 || !"--db-rollback".equals(args[1])) {
+            System.out.println("SKIP: supply backend path and --db-rollback for the optional DB check");
             return;
         }
         Path backend = Path.of(args[0]);
@@ -96,8 +96,8 @@ public class MedicationRegistrationOracleCheck {
         jdbc.setQueryTimeout(20);
 
         // 롤백 밖으로 쓰기·네트워크 작업을 내보내는 사용자 트리거가 있다면 검사 자체를 중단.
-        List<String> triggers = jdbc.query("SELECT trigger_body FROM user_triggers WHERE status='ENABLED' "
-                        + "AND table_name IN ('CABINET_MEDICATIONS','ROUTINE_MEDICATIONS','MEDICATION_USE_STATES','MEDICATION_OVERALL_GUIDE')",
+        List<String> triggers = jdbc.query("SELECT p.prosrc FROM pg_trigger t JOIN pg_proc p ON p.oid=t.tgfoid JOIN pg_class c ON c.oid=t.tgrelid WHERE NOT t.tgisinternal "
+                        + "AND c.relname IN ('cabinet_medications','routine_medications','medication_use_states','medication_overall_guide')",
                 (row, index) -> row.getString(1));
         check(triggers.stream().map(value -> value == null ? "" : value.toUpperCase(java.util.Locale.ROOT))
                 .noneMatch(value -> value.contains("AUTONOMOUS_TRANSACTION") || value.contains("NOTIFICATION")
@@ -107,7 +107,7 @@ public class MedicationRegistrationOracleCheck {
         Long userId = jdbc.queryForObject("SELECT user_id FROM users WHERE login_id=?", Long.class, "test12");
         check(userId != null && userId > 0, "dedicated demo account exists");
         String medicationId = jdbc.queryForObject("SELECT medication_id FROM medications m WHERE NOT EXISTS "
-                + "(SELECT 1 FROM cabinet_medications c WHERE c.user_id=? AND c.medication_id=m.medication_id) AND ROWNUM=1",
+                + "(SELECT 1 FROM cabinet_medications c WHERE c.user_id=? AND c.medication_id=m.medication_id) LIMIT 1",
                 String.class, userId);
         check(medicationId != null, "unregistered existing product available without changing product data");
         String routineName = "QA_ROLLBACK_" + UUID.randomUUID();
@@ -115,7 +115,7 @@ public class MedicationRegistrationOracleCheck {
                 "synthetic routine name is unused");
         List<GuideCache> originalCache = cache(jdbc, userId);
 
-        Configuration config = new Configuration(new Environment("oracle-rollback", new SpringManagedTransactionFactory(), dataSource));
+        Configuration config = new Configuration(new Environment("db-rollback", new SpringManagedTransactionFactory(), dataSource));
         config.setMapUnderscoreToCamelCase(true);
         config.setJdbcTypeForNull(JdbcType.NULL);
         config.setLogImpl(NoLoggingImpl.class);
@@ -147,11 +147,11 @@ public class MedicationRegistrationOracleCheck {
                 try {
                     check(!DataSourceUtils.getConnection(dataSource).getAutoCommit(), "actual DAO connection uses one managed transaction");
                 } catch (java.sql.SQLException error) { throw new IllegalStateException("Transaction verification failed", error); }
-                success(controller.addEverydayMed(Map.of("userId", userId, "type", "CABINET", "medicationId", medicationId), actor), "Oracle cabinet registration");
+                success(controller.addEverydayMed(Map.of("userId", userId, "type", "CABINET", "medicationId", medicationId), actor), "DB cabinet registration");
                 check(count(jdbc, "SELECT COUNT(*) FROM cabinet_medications WHERE user_id=? AND medication_id=?", userId, medicationId) == 1,
                         "cabinet INSERT persisted inside rollback transaction");
                 ids[0] = jdbc.queryForObject("SELECT cabinet_id FROM cabinet_medications WHERE user_id=? AND medication_id=?", Long.class, userId, medicationId);
-                success(controller.addEverydayMed(Map.of("userId", userId, "type", "ROUTINE", "name", routineName, "notes", "QA rollback only"), actor), "Oracle routine registration");
+                success(controller.addEverydayMed(Map.of("userId", userId, "type", "ROUTINE", "name", routineName, "notes", "QA rollback only"), actor), "DB routine registration");
                 check(count(jdbc, "SELECT COUNT(*) FROM routine_medications WHERE user_id=? AND supplement_name=?", userId, routineName) == 1,
                         "routine INSERT persisted inside rollback transaction");
                 ids[1] = jdbc.queryForObject("SELECT routine_id FROM routine_medications WHERE user_id=? AND supplement_name=?", Long.class, userId, routineName);
@@ -186,6 +186,6 @@ public class MedicationRegistrationOracleCheck {
         }
         if (failure instanceof Error error) throw error;
         if (failure instanceof RuntimeException error) throw error;
-        System.out.println("PASS: Oracle medication registration " + checks + " checks; all synthetic rows rolled back");
+        System.out.println("PASS: DB medication registration " + checks + " checks; all synthetic rows rolled back");
     }
 }

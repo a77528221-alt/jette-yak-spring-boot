@@ -30,25 +30,25 @@ public class RegisteredGuideCheck {
   String sql=config.getMappedStatement("com.app.guide.dao.MedicationGuideDao.findRegistered").getBoundSql(Map.of("userId",11L)).getSql();
   // Read-only CTE fixtures exercise the real mapper SQL without inserting personal records.
   String fixtures="""
-   WITH today AS (SELECT TRUNC(SYSDATE + (9/24)) d FROM dual),
+   WITH today AS (SELECT CAST(kst_now() AS DATE) d),
    prescriptions AS (
      SELECT 1 prescription_id,11 user_id,d dispensed_date FROM today UNION ALL
      SELECT 2,11,d-2 FROM today UNION ALL SELECT 3,11,d+1 FROM today UNION ALL
      SELECT 4,22,d FROM today UNION ALL SELECT 5,11,d-1 FROM today),
    prescription_items AS (
-     SELECT 1 item_id,1 prescription_id,'M1' medication_id,1 total_days,'meal' usage_timing FROM dual UNION ALL
-     SELECT 2,2,'M1',2,'meal' FROM dual UNION ALL SELECT 3,3,'M1',3,'meal' FROM dual UNION ALL
-     SELECT 4,4,'M1',3,'meal' FROM dual UNION ALL SELECT 5,5,'M1',2,'meal' FROM dual),
-   medications AS (SELECT 'M1' medication_id,'fixture' item_name,'maker' entp_name FROM dual),
-   cabinet_medications AS (SELECT 1 cabinet_id,11 user_id,'M1' medication_id FROM dual UNION ALL SELECT 2,22,'M1' FROM dual),
+     SELECT 1 item_id,1 prescription_id,'M1' medication_id,1 total_days,'meal' usage_timing UNION ALL
+     SELECT 2,2,'M1',2,'meal' UNION ALL SELECT 3,3,'M1',3,'meal' UNION ALL
+     SELECT 4,4,'M1',3,'meal' UNION ALL SELECT 5,5,'M1',2,'meal'),
+   medications AS (SELECT 'M1' medication_id,'fixture' item_name,'maker' entp_name),
+   cabinet_medications AS (SELECT 1 cabinet_id,11 user_id,'M1' medication_id UNION ALL SELECT 2,22,'M1'),
    routine_medications AS (
-     SELECT 1 routine_id,11 user_id,CAST(NULL AS VARCHAR2(20)) medication_id,'supplement' supplement_name,'08:00' take_time,'note' notes,'ACTIVE' status FROM dual UNION ALL
-     SELECT 2,11,NULL,'paused','08:00','note','PAUSED' FROM dual UNION ALL
-     SELECT 3,22,NULL,'other','08:00','note','ACTIVE' FROM dual UNION ALL
-     SELECT 4,11,NULL,'ended','08:00','note','ENDED' FROM dual),
+     SELECT 1 routine_id,11 user_id,CAST(NULL AS VARCHAR(20)) medication_id,'supplement' supplement_name,'08:00' take_time,'note' notes,'ACTIVE' status UNION ALL
+     SELECT 2,11,NULL,'paused','08:00','note','PAUSED' UNION ALL
+     SELECT 3,22,NULL,'other','08:00','note','ACTIVE' UNION ALL
+     SELECT 4,11,NULL,'ended','08:00','note','ENDED'),
    schedules AS (
-     SELECT 1 schedule_id,11 user_id,1 cabinet_id,CAST(NULL AS NUMBER) routine_id FROM dual UNION ALL
-     SELECT 2,11,NULL,1 FROM dual)
+     SELECT 1 schedule_id,11 user_id,1 cabinet_id,CAST(NULL AS BIGINT) routine_id UNION ALL
+     SELECT 2,11,NULL,1)
    """;
   try(var c=ds.getConnection();var st=c.prepareStatement(fixtures+sql)){
    int pCount=st.getParameterMetaData().getParameterCount();

@@ -22,7 +22,7 @@
 		#{itemImageUrl},
 
 		updated_at =
-		SYSDATE
+		utc_now()
 
 		WHERE
 
@@ -34,9 +34,9 @@
 		/*
 		* 효능이 변경된 경우
 		*/
-		NVL(efficacy, '#NULL#')
+		COALESCE(efficacy, '#NULL#')
                 <![CDATA[<>]]>
-		NVL(#{efficacy}, '#NULL#')
+		COALESCE(#{efficacy}, '#NULL#')
 
 
 		OR
@@ -45,10 +45,10 @@
 		/*
 		* 사용법이 변경된 경우
 		*/
-		NVL(usage_dosage,
+		COALESCE(usage_dosage,
 		'#NULL#')
                 <![CDATA[<>]]>
-		NVL(#{usageDosage}, '#NULL#')
+		COALESCE(#{usageDosage}, '#NULL#')
 
 
 		OR
@@ -57,9 +57,9 @@
 		/*
 		* 이미지 URL이 변경된 경우
 		*/
-		NVL(item_image_url, '#NULL#')
+		COALESCE(item_image_url, '#NULL#')
                 <![CDATA[<>]]>
-		NVL(#{itemImageUrl}, '#NULL#')
+		COALESCE(#{itemImageUrl}, '#NULL#')
 
 		)
 
