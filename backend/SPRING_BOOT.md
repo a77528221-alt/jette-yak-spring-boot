@@ -85,6 +85,6 @@ PostgreSQL은 트랜잭션 안에서 SQL 하나가 실패하면 나머지도 모
 - 따로 허용하지 않은 주소는 모두 로그인이 필요합니다. 새 API를 만들고 권한 설정을 잊어도 공개되지 않습니다.
 - 같은 가족인지, 보호자인지는 DB를 봐야 해서 `UserAccess`가 계속 확인합니다.
 - 예전 SHA-256 비밀번호도 로그인할 수 있고, 로그인에 성공하면 BCrypt로 바꿔 저장합니다.
-- 화면은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보냅니다. (`frontend/src/utils/csrf.js`) Postman 같은 도구로 저장 요청을 보낼 때도 필요하며, 쿠키는 `GET /api/auth/csrf`로 받습니다.
+- 화면은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보냅니다. (`frontend/src/utils/csrf.ts`) Postman 같은 도구로 저장 요청을 보낼 때도 필요하며, 쿠키는 `GET /api/auth/csrf`로 받습니다.
 - 달라진 점: 로그인하지 않은 요청은 모두 401입니다. 전에는 커뮤니티와 관리자 API가 403이었습니다. 새 비밀번호는 72바이트(영문 72자, 한글 24자)까지입니다.
 - 전에 만든 DB를 계속 쓴다면 비밀번호 칸을 먼저 늘려야 합니다. `ALTER TABLE users ALTER COLUMN password_hash TYPE VARCHAR(100);`
