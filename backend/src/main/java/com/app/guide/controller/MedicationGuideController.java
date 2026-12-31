@@ -29,7 +29,7 @@ public class MedicationGuideController {
     // 로그인 성공 시 서버가 세션에 저장한 users.user_id만 신뢰한다.
     // 클라이언트가 userId를 바꿔 다른 사용자의 등록 약을 조회하지 못하게 한다.
     @GetMapping(value="/api/guides/my-medications", produces="application/json")
-    public ResponseEntity<?> registered(javax.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<?> registered(jakarta.servlet.http.HttpServletRequest request) {
         var session = request.getSession(false);
         Object value = session == null ? null : session.getAttribute("userId");
         Long targetId = value instanceof Number ? ((Number) value).longValue() : null;

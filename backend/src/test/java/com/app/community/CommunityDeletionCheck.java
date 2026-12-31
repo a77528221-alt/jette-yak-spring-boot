@@ -17,8 +17,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
 import java.util.StringJoiner;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.BoundSql;
@@ -41,7 +41,7 @@ public class CommunityDeletionCheck {
     public static void main(String[] args) throws Exception {
         Path backend=Path.of(args[0]);
         Path mapper=args.length>1&&!args[1].startsWith("--")?Path.of(args[1])
-            :backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper/community/community_mapper.xml");
+            :backend.resolve("src/main/resources/mybatis/mapper/community/community_mapper.xml");
         Configuration config=new Configuration();
         try(var in=Files.newInputStream(mapper)) {
             new XMLMapperBuilder(in,config,mapper.toString(),config.getSqlFragments()).parse();
@@ -88,13 +88,13 @@ public class CommunityDeletionCheck {
         int before=attempts[0];
         for(var request:List.of(request(22L,false),request("22",true),request(-1L,true),request(null,true))) {
             try { controller.delete(10,request);throw new AssertionError("unverified session accepted"); }
-            catch(SecurityException expected) { check(controller.forbidden(expected).getStatusCodeValue()==403,"invalid session receives HTTP 403"); }
+            catch(SecurityException expected) { check(controller.forbidden(expected).getStatusCode().value()==403,"invalid session receives HTTP 403"); }
         }
         check(attempts[0]==before,"invalid sessions never reach the DAO");
-        check(controller.delete(10,request(22L,true)).getStatusCodeValue()==204&&attemptedUser[0]==22,"authenticated administrator deletion receives HTTP 204");
-        check(controller.delete(10,request(11L,true)).getStatusCodeValue()==204&&attemptedUser[0]==11,"authenticated author deletion receives HTTP 204");
+        check(controller.delete(10,request(22L,true)).getStatusCode().value()==204&&attemptedUser[0]==22,"authenticated administrator deletion receives HTTP 204");
+        check(controller.delete(10,request(11L,true)).getStatusCode().value()==204&&attemptedUser[0]==11,"authenticated author deletion receives HTTP 204");
         try { controller.delete(10,request(33L,true));throw new AssertionError("ordinary user deleted another user's post"); }
-        catch(SecurityException expected) { check(controller.forbidden(expected).getStatusCodeValue()==403,"ordinary user deleting another user's post receives HTTP 403"); }
+        catch(SecurityException expected) { check(controller.forbidden(expected).getStatusCode().value()==403,"ordinary user deleting another user's post receives HTTP 403"); }
 
         boolean oracle=Arrays.asList(args).contains("--oracle-readonly");
         if(oracle) {

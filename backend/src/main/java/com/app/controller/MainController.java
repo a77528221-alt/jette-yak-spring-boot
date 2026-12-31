@@ -25,6 +25,6 @@ public class MainController {
 		for(MedicationsDTO dto : test)
 			System.out.println(dto);
 		
-		return "main";
+		return "forward:/main.html";
 	}
 }

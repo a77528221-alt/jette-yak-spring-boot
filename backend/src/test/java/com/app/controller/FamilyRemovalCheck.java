@@ -10,8 +10,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.http.ResponseEntity;
@@ -136,7 +136,7 @@ public class FamilyRemovalCheck {
         }
         ResponseEntity<Map<String,Object>> remove() throws Exception { return controller().removeFamilyMember(22L,Map.of(),null,request()); }
         void rolledBack(ResponseEntity<Map<String,Object>> response,String label) {
-            check(response.getStatusCodeValue()==500&&Boolean.FALSE.equals(response.getBody().get("success")),label+": failure is not reported as success");
+            check(response.getStatusCode().value()==500&&Boolean.FALSE.equals(response.getBody().get("success")),label+": failure is not reported as success");
             check(rollbacks==1&&commits==0,label+": one rollback and no commit");
             check(committed.equals(initial)&&pending.equals(initial),label+": earlier modifications are restored");
             check(events.indexOf("rollback")<events.indexOf("session-close"),label+": rollback precedes connection release");
@@ -146,7 +146,7 @@ public class FamilyRemovalCheck {
 
     public static void main(String[] args) throws Exception {
         Fixture virtual=new Fixture();var response=virtual.remove();
-        check(response.getStatusCodeValue()==200&&Boolean.TRUE.equals(response.getBody().get("success")),"complete virtual profile deletion succeeds");
+        check(response.getStatusCode().value()==200&&Boolean.TRUE.equals(response.getBody().get("success")),"complete virtual profile deletion succeeds");
         check(virtual.commits==1&&virtual.rollbacks==0,"complete deletion commits once");
         check(virtual.updates.equals(DELETES),"virtual deletion keeps the existing data scope and order");
         check(virtual.committed.values().stream().noneMatch(Boolean.TRUE::equals),"all intended virtual profile removals become visible together");
@@ -154,7 +154,7 @@ public class FamilyRemovalCheck {
         check(virtual.connections==1&&virtual.closedStatements==virtual.statements,"successful deletion uses one connection and closes statements");
 
         Fixture linked=new Fixture();linked.isVirtual="N";response=linked.remove();
-        check(response.getStatusCodeValue()==200&&linked.commits==1,"ordinary linked member removal succeeds");
+        check(response.getStatusCode().value()==200&&linked.commits==1,"ordinary linked member removal succeeds");
         check(linked.updates.equals(List.of("FAMILY_MEMBERS","FAMILY_INVITATIONS","UNLINK")),"ordinary member removal only clears existing links and invitations");
         check(linked.committed.get("USERS")&&linked.committed.get("PRESCRIPTIONS")&&linked.committed.get("SCHEDULES")&&!linked.committed.get("FAMILY_LINK"),"ordinary member account and medical information remain intact");
 
@@ -170,7 +170,7 @@ public class FamilyRemovalCheck {
         Fixture commit=new Fixture();commit.commitFails=true;commit.rolledBack(commit.remove(),"commit failure");
         Fixture unlink=new Fixture();unlink.isVirtual="N";unlink.failOperation="UNLINK";unlink.rolledBack(unlink.remove(),"ordinary member unlink failure");
         Fixture rollback=new Fixture();rollback.failOperation="SCHEDULES";rollback.rollbackFails=true;response=rollback.remove();
-        check(response.getStatusCodeValue()==500&&Boolean.FALSE.equals(response.getBody().get("success"))&&rollback.rollbacks==1&&rollback.commits==0,"rollback failure still returns failure and never commits");
+        check(response.getStatusCode().value()==500&&Boolean.FALSE.equals(response.getBody().get("success"))&&rollback.rollbacks==1&&rollback.commits==0,"rollback failure still returns failure and never commits");
         System.out.println("PASS: "+checks+" family removal transaction checks (mock JDBC, no DB access)");
     }
 }

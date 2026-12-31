@@ -5,7 +5,7 @@
 package com.app.community.controller;
 
 import java.util.*;
-import javax.servlet.http.*;
+import jakarta.servlet.http.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;

@@ -18,8 +18,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import com.app.dto.ScheduleDTO;
 import com.app.service.ScheduleService;
 import com.app.util.UserAccess;
@@ -46,7 +46,7 @@ public class BackgroundPushCheck {
     }
     private static void status(int expected, Runnable action, String description) {
         try { action.run(); throw new AssertionError(description + " (예외 없음)"); }
-        catch (ResponseStatusException error) { check(error.getStatus().value() == expected, description); }
+        catch (ResponseStatusException error) { check(error.getStatusCode().value() == expected, description); }
     }
     private static PushInput input(String endpoint) {
         PushInput input = new PushInput(); input.endpoint = endpoint;
@@ -258,7 +258,7 @@ public class BackgroundPushCheck {
         dao.claims.clear(); dao.outcomes.clear(); sender.code = 410; scheduler.tick(); check(dao.devices.isEmpty(), "정기 발송 중 만료 기기 제거");
     }
     private static void mapper() throws Exception {
-        Path mapper = Path.of("src/main/webapp/WEB-INF/mybatis/mapper/push_mapper.xml");
+        Path mapper = Path.of("src/main/resources/mybatis/mapper/push_mapper.xml");
         Configuration config = new Configuration();
         try (var input = Files.newInputStream(mapper)) { new XMLMapperBuilder(input, config, "push_mapper.xml", config.getSqlFragments()).parse(); }
         check(config.hasStatement("com.app.push.PushDao.claim"), "MyBatis 전송 권한 SQL 등록");

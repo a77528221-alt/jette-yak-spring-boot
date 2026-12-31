@@ -5,7 +5,6 @@ import com.app.domain.User;
 import com.app.mapper.UserMapper;
 import com.app.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -42,7 +41,6 @@ public class UserController {
     private UserMapper userMapper;
 
     @Autowired
-    @Qualifier("data_source")
     private DataSource dataSource;
 
     @Autowired(required = false)
@@ -109,7 +107,7 @@ public class UserController {
     }
 
     @GetMapping(value = "/profile", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> getProfile(@RequestParam("username") String username, javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<?> getProfile(@RequestParam("username") String username, jakarta.servlet.http.HttpServletRequest httpRequest) {
         long currentUserId = userAccess.selfUser(httpRequest, null, username);
         User user = userMapper.findById(currentUserId);
         if (user == null) return ResponseEntity.notFound().build();
@@ -142,7 +140,7 @@ public class UserController {
     @PostMapping(value = "/change-password", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> changePassword(
             @RequestBody Map<String, String> body,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         String currentPassword = body.get("currentPassword");
         String newPassword = body.get("newPassword");
         String confirmPassword = body.get("confirmPassword");
@@ -215,7 +213,7 @@ public class UserController {
     public ResponseEntity<?> getPushSettings(
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "username", required = false) String username,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long resolvedUserId = resolveSelfUserId(userId, username, httpRequest);
         User user = null;
         if (resolvedUserId != null && resolvedUserId > 0L) {
@@ -235,7 +233,7 @@ public class UserController {
     @PostMapping(value = "/push-settings", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> updatePushSettings(
             @RequestBody Map<String, Object> body,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long userId = null;
         if (body.get("userId") != null) {
             try {
@@ -300,7 +298,7 @@ public class UserController {
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "username", required = false) String username,
             @RequestParam(value = "date", required = false) String date,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long resolvedUserId = resolveUserId(userId, username, httpRequest);
         User user = null;
         if (resolvedUserId != null && resolvedUserId > 0L) {
@@ -384,7 +382,7 @@ public class UserController {
     @PostMapping(value = "/meal-times", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> updateMealTimes(
             @RequestBody Map<String, Object> body,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long userId = null;
         if (body.get("userId") != null) {
             try {
@@ -472,7 +470,7 @@ public class UserController {
             @RequestParam("username") String username,
             @RequestParam(value = "nickname", required = false) String nickname,
             @RequestParam(value = "file", required = false) MultipartFile file,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         userAccess.selfUser(httpRequest, null, username);
         User user = userMapper.findByLoginId(username);
         if (user == null) {
@@ -584,11 +582,11 @@ public class UserController {
         return "/api/users/profile-image/" + user.getLoginId();
     }
 
-    private Long resolveUserId(Long userId, String username, javax.servlet.http.HttpServletRequest httpRequest) {
+    private Long resolveUserId(Long userId, String username, jakarta.servlet.http.HttpServletRequest httpRequest) {
         return userAccess.familyUser(httpRequest, userId, username);
     }
 
-    private Long resolveSelfUserId(Long userId, String username, javax.servlet.http.HttpServletRequest httpRequest) {
+    private Long resolveSelfUserId(Long userId, String username, jakarta.servlet.http.HttpServletRequest httpRequest) {
         return userAccess.selfUser(httpRequest, userId, username);
     }
 
@@ -600,7 +598,7 @@ public class UserController {
     public ResponseEntity<?> getEverydayMeds(
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "username", required = false) String username,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long resolvedUserId = resolveUserId(userId, username, httpRequest);
         if (resolvedUserId == null || resolvedUserId <= 0L) {
             return ResponseEntity.ok(Collections.emptyList());
@@ -649,7 +647,7 @@ public class UserController {
     @PostMapping(value = "/everyday-meds", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> addEverydayMed(
             @RequestBody Map<String, Object> body,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         // 잘못된 대상자 번호를 본인으로 바꿔 저장하지 않고 요청 오류로 거부.
         Long userId = com.app.util.UserAccess.requestedId(body.get("userId"));
         String username = body.get("username") != null ? body.get("username").toString().trim() : null;
@@ -782,7 +780,7 @@ public class UserController {
             @PathVariable("id") Long id,
             @RequestParam(value = "userId", required = false) Long userId,
             @RequestParam(value = "username", required = false) String username,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
         Long resolvedUserId = resolveUserId(userId, username, httpRequest);
         if (resolvedUserId == null || resolvedUserId <= 0L) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("success", false, "message", "로그인이 필요합니다."));
@@ -806,7 +804,7 @@ public class UserController {
             @RequestBody(required = false) Map<String, Object> body,
             @RequestParam(value = "userId", required = false) Long userIdParam,
             @RequestParam(value = "username", required = false) String usernameParam,
-            javax.servlet.http.HttpServletRequest httpRequest) {
+            jakarta.servlet.http.HttpServletRequest httpRequest) {
 
         Long userId = null;
         String username = null;

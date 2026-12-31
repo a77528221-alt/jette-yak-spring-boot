@@ -83,7 +83,7 @@ public class CommunityPaginationCheck {
 
     private static void checkMappedOrdering(Path backend,Path mapperOverride) throws Exception {
         Configuration config=new Configuration();
-        Path mapper=mapperOverride==null?backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper/community/community_mapper.xml"):mapperOverride;
+        Path mapper=mapperOverride==null?backend.resolve("src/main/resources/mybatis/mapper/community/community_mapper.xml"):mapperOverride;
         try(var in=Files.newInputStream(mapper)) {
             new XMLMapperBuilder(in,config,mapper.toString(),config.getSqlFragments()).parse();
         }

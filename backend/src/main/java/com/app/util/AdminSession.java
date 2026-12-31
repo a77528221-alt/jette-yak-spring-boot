@@ -1,7 +1,7 @@
 package com.app.util;
 
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * 로그인 세션에 저장된 USERS.IS_ADMIN 값을 기준으로 관리자 여부를 판단한다.

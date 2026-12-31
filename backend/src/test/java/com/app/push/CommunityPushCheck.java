@@ -12,8 +12,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -200,7 +200,7 @@ public class CommunityPushCheck {
         check(Boolean.FALSE.equals(new PushController(new UserAccess(null), service).config(request).getBody().get("communityEnabled")), "이전 두 인자 생성자 계약 유지");
     }
     private static void mapper() throws Exception {
-        Path mapper = Path.of("src/main/webapp/WEB-INF/mybatis/mapper/community_push_mapper.xml");
+        Path mapper = Path.of("src/main/resources/mybatis/mapper/community_push_mapper.xml");
         Configuration configuration = new Configuration();
         try (var input = Files.newInputStream(mapper)) { new XMLMapperBuilder(input, configuration, mapper.toString(), configuration.getSqlFragments()).parse(); }
         Map<String,Object> params = Map.of("notificationId", 1, "subscriptionId", 1, "userId", 41,

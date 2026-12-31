@@ -12,7 +12,7 @@
 GeminiService와 GeminiException은 `chatbot/client/`에 있습니다.
 동기화 서비스와 DAO도 허가정보와 e약은요로 분리했습니다.
 
-`backend/src/main/webapp/WEB-INF/mybatis/mapper/`
+`backend/src/main/resources/mybatis/mapper/`
 
 - `medication/medication_mapper.xml`: 허가정보 저장 및 전체 건수
 - `easydrug/easydrug_mapper.xml`: e약은요 업데이트
@@ -33,7 +33,7 @@ App.jsx의 import도 새 경로로 변경했습니다.
 
 ## 유지한 API
 
-Tomcat context: `/Jette-Yak`
+기본 주소: `http://localhost:8080/`
 
 - POST /medications/permit-sync-test
 - POST /medications/permit-sync-all
@@ -52,18 +52,11 @@ Tomcat context: `/Jette-Yak`
 - 한글 조합 중 Enter 전송 방지
 - 전송 중 중복 질문 차단 유지
 
-## Eclipse 적용
+## 실행
 
-1. Tomcat Stop
-2. 백엔드 프로젝트 선택 후 F5
-3. Project > Clean으로 백엔드 재빌드
-4. Servers > Tomcat 우클릭 > Clean / Publish
-5. Tomcat Start
+`SPRING_BOOT.md`를 참고합니다.
 
-이전 패키지의 class와 main/medication_mapper.xml이 배포 디렉토리에 남지 않도록 Clean/Publish가 필요합니다.
-Tomcat의 Gemini 환경변수는 변경하지 않았습니다.
-
-## 검증
+## 검증 (Spring Boot 전환 전 기록)
 
 - Java 전체 컴파일 성공
 - 분리한 MyBatis 매퍼 파싱 및 DAO statement 연결 성공

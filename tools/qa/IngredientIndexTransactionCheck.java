@@ -30,7 +30,7 @@ public class IngredientIndexTransactionCheck {
         var source = new DriverManagerDataSource(settings.getProperty("jdbc.url"), settings.getProperty("jdbc.username"), settings.getProperty("jdbc.password"));
         var configuration = new Configuration(new Environment("ingredient-savepoint-check", new SpringManagedTransactionFactory(), source));
         configuration.setDefaultStatementTimeout(10);
-        Path file = Path.of("backend/src/main/webapp/WEB-INF/mybatis/mapper/medication/medication_mapper.xml");
+        Path file = Path.of("backend/src/main/resources/mybatis/mapper/medication/medication_mapper.xml");
         try (var stream = Files.newInputStream(file)) {
             new XMLMapperBuilder(stream, configuration, file.toString(), configuration.getSqlFragments()).parse();
         }

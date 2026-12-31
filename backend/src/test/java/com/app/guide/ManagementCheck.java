@@ -46,18 +46,18 @@ public class ManagementCheck {
   for(var entry:List.of(List.of("P:1","bad"),List.of("bad","ACTIVE"),List.of("P:999","ACTIVE"))){try{service.update(11,entry.get(0),entry.get(1));throw new AssertionError("invalid mutation accepted");}catch(IllegalArgumentException expected){checks++;}}
   Path base=Path.of(args[0]);var props=new Properties();try(var r=Files.newBufferedReader(base.resolve("src/main/resources/config/db.properties"))){props.load(r);}
   var ds=new UnpooledDataSource(props.getProperty("jdbc.driver"),props.getProperty("jdbc.url"),props.getProperty("jdbc.username"),props.getProperty("jdbc.password"));
-  var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));var file=args.length>1?Path.of(args[1]):base.resolve("src/main/webapp/WEB-INF/mybatis/mapper/guide/guide_mapper.xml");
+  var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));var file=args.length>1?Path.of(args[1]):base.resolve("src/main/resources/mybatis/mapper/guide/guide_mapper.xml");
   try(var in=Files.newInputStream(file)){new XMLMapperBuilder(in,config,file.toString(),config.getSqlFragments()).parse();}
   try(var session=new SqlSessionFactoryBuilder().build(config).openSession()){
    var real=new MedicationGuideDao(session);check(real.collection(-1).isEmpty(),"real Oracle collection SQL and state schema");
   }
   var controller=new com.app.guide.controller.MedicationManagementController(service);
-  check(controller.collection(RegisteredGuideCheck.request(null)).getStatusCodeValue()==401,"anonymous collection denied");
-  check(controller.mine(RegisteredGuideCheck.request("11")).getStatusCodeValue()==401,"forged string identity denied");
-  check(controller.collection(RegisteredGuideCheck.request(11L)).getStatusCodeValue()==200&&owner[0]==11,"collection controller uses verified owner");
-  check(controller.update("P:1",new com.app.guide.controller.MedicationManagementController.StatusRequest("ACTIVE"),RegisteredGuideCheck.request(null)).getStatusCodeValue()==401,"anonymous mutation denied");
+  check(controller.collection(RegisteredGuideCheck.request(null)).getStatusCode().value()==401,"anonymous collection denied");
+  check(controller.mine(RegisteredGuideCheck.request("11")).getStatusCode().value()==401,"forged string identity denied");
+  check(controller.collection(RegisteredGuideCheck.request(11L)).getStatusCode().value()==200&&owner[0]==11,"collection controller uses verified owner");
+  check(controller.update("P:1",new com.app.guide.controller.MedicationManagementController.StatusRequest("ACTIVE"),RegisteredGuideCheck.request(null)).getStatusCode().value()==401,"anonymous mutation denied");
   int beforeHttpCabinet=updates[0];
-  check(controller.update("C:1",new com.app.guide.controller.MedicationManagementController.StatusRequest("ACTIVE"),RegisteredGuideCheck.request(11L)).getStatusCodeValue()==400&&updates[0]==beforeHttpCabinet,"cabinet HTTP status update rejected without DAO write");
+  check(controller.update("C:1",new com.app.guide.controller.MedicationManagementController.StatusRequest("ACTIVE"),RegisteredGuideCheck.request(11L)).getStatusCode().value()==400&&updates[0]==beforeHttpCabinet,"cabinet HTTP status update rejected without DAO write");
   var bound=config.getMappedStatement("com.app.guide.dao.MedicationGuideDao.collection").getBoundSql(Map.of("userId",11L));
   String sql=bound.getSql();
   String fixture="""

@@ -189,9 +189,9 @@ npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
 | `backend/src/main/java/com/app/push/PushSubscriptionService.java` | 구독 저장·해제·테스트·로그아웃 연결 |
 | `backend/src/main/java/com/app/push/MedicationPushScheduler.java` | 한국 시각의 복약 일정 확인과 서버 발송 |
 | `backend/src/main/java/com/app/push/CommunityPushScheduler.java` | 커밋된 커뮤니티 알림의 기기별 서버 발송 |
-| `backend/src/main/webapp/WEB-INF/mybatis/mapper/community_push_mapper.xml` | 읽지 않은 커뮤니티 알림·전송 권한·재시도 SQL |
+| `backend/src/main/resources/mybatis/mapper/community_push_mapper.xml` | 읽지 않은 커뮤니티 알림·전송 권한·재시도 SQL |
 | `backend/src/main/java/com/app/push/WebPushSender.java` | VAPID 서명·암호화·HTTPS 전송 |
-| `backend/src/main/webapp/WEB-INF/mybatis/mapper/push_mapper.xml` | 구독과 전송 기록 SQL |
+| `backend/src/main/resources/mybatis/mapper/push_mapper.xml` | 구독과 전송 기록 SQL |
 | `frontend/src/features/pwa/pushClient.js` | 브라우저 지원·권한·기기 구독·API 통신 |
 | `frontend/src/features/pwa/useBackgroundPush.js` | 로그인 계정과 기기 연결 상태 관리 |
 | `frontend/src/features/pwa/PushSettings.jsx` | 마이페이지의 기기별 알림 설정 |

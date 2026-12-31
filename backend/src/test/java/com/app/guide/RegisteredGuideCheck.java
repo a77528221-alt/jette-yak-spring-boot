@@ -4,7 +4,7 @@
  */
 package com.app.guide;
 import java.nio.file.*;import java.util.*;import java.sql.*;import java.lang.reflect.Proxy;
-import javax.servlet.http.*;
+import jakarta.servlet.http.*;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.*;
@@ -22,7 +22,7 @@ public class RegisteredGuideCheck {
   Path base=Path.of(args[0]);var p=new Properties();try(var r=Files.newBufferedReader(base.resolve("src/main/resources/config/db.properties"))){p.load(r);}
   var ds=new UnpooledDataSource(p.getProperty("jdbc.driver"),p.getProperty("jdbc.url"),p.getProperty("jdbc.username"),p.getProperty("jdbc.password"));
   var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));
-  var file=base.resolve("src/main/webapp/WEB-INF/mybatis/mapper/guide/guide_mapper.xml");
+  var file=base.resolve("src/main/resources/mybatis/mapper/guide/guide_mapper.xml");
   try(var in=Files.newInputStream(file)){new XMLMapperBuilder(in,config,file.toString(),config.getSqlFragments()).parse();}
   try(var session=new SqlSessionFactoryBuilder().build(config).openSession()){
    check(new MedicationGuideDao(session).findRegistered(-1).isEmpty(),"real schema accepts query for nonexistent user");
@@ -59,11 +59,11 @@ public class RegisteredGuideCheck {
   final long[] seen={0};
   var dao=new MedicationGuideDao(null){@Override public List<com.app.guide.dto.RegisteredMedicationDto> findRegistered(long id){seen[0]=id;return List.of();}};
   var controller=new MedicationGuideController(dao,null);
-  check(controller.registered(request(null)).getStatusCodeValue()==401,"missing session identity rejected");
-  check(controller.registered(request("11")).getStatusCodeValue()==401,"unverified string identity rejected");
-  check(controller.registered(request(-1L)).getStatusCodeValue()==401,"invalid identity rejected");
+  check(controller.registered(request(null)).getStatusCode().value()==401,"missing session identity rejected");
+  check(controller.registered(request("11")).getStatusCode().value()==401,"unverified string identity rejected");
+  check(controller.registered(request(-1L)).getStatusCode().value()==401,"invalid identity rejected");
   var response=controller.registered(request(11L));
-  check(response.getStatusCodeValue()==200 && seen[0]==11L,"server identity scopes query");
+  check(response.getStatusCode().value()==200 && seen[0]==11L,"server identity scopes query");
   check("no-store".equals(response.getHeaders().getCacheControl()),"private results never cached");
  }
 }

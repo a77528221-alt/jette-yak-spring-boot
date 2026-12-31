@@ -55,7 +55,7 @@ public class CalendarController {
         }
     }
 
-    private Long scheduleOwner(Long scheduleId, javax.servlet.http.HttpServletRequest request) {
+    private Long scheduleOwner(Long scheduleId, jakarta.servlet.http.HttpServletRequest request) {
         userAccess.currentUser(request);
         if (scheduleId == null || scheduleId <= 0) throw new org.springframework.web.server.ResponseStatusException(HttpStatus.BAD_REQUEST);
         ScheduleDTO schedule = scheduleDAO.selectScheduleById(scheduleId);
@@ -122,7 +122,7 @@ public class CalendarController {
 			@RequestParam(value = "userId", required = false) Long userId, 
 			@RequestParam(value = "date", required = false) String date,
 			@RequestParam(value = "isFamily", required = false, defaultValue = "false") boolean isFamily,
-			javax.servlet.http.HttpServletRequest request) {
+			jakarta.servlet.http.HttpServletRequest request) {
 
 		// ★ [날짜 방어 로직] date가 비어있거나 "undefined", "null"이면 오늘 날짜(YYYY-MM-DD)로 강제 치환
 		if (date == null || date.trim().isEmpty() || "undefined".equalsIgnoreCase(date) || "null".equalsIgnoreCase(date)) {
@@ -171,7 +171,7 @@ public class CalendarController {
 
 	@PostMapping("/{scheduleId}/toggle")
 	public ResponseEntity<Void> toggleTaken(@PathVariable("scheduleId") Long scheduleId,
-			@RequestBody Map<String, Object> body, javax.servlet.http.HttpServletRequest request) {
+			@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest request) {
         scheduleOwner(scheduleId, request);
 		Object takenVal = body.get("taken");
 		boolean taken = Boolean.TRUE.equals(takenVal);
@@ -182,7 +182,7 @@ public class CalendarController {
 	}
 
 	@PostMapping("/toggle-batch")
-	public ResponseEntity<Void> toggleTakenBatch(@RequestBody Map<String, Object> body, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<Void> toggleTakenBatch(@RequestBody Map<String, Object> body, jakarta.servlet.http.HttpServletRequest request) {
         userAccess.currentUser(request);
         Object idsVal = body.get("scheduleIds");
         if (!(idsVal instanceof List<?> values) || values.isEmpty() || values.size() > 500)
@@ -202,7 +202,7 @@ public class CalendarController {
 	@PostMapping("/{scheduleId}/alarm")
 	public ResponseEntity<Void> updateAlarm(@PathVariable("scheduleId") Long scheduleId,
 			@RequestParam("newTime") String newTime, @RequestParam("alarmEnabled") boolean alarmEnabled,
-			@RequestParam(value = "date", required = false) String date, javax.servlet.http.HttpServletRequest request) {
+			@RequestParam(value = "date", required = false) String date, jakarta.servlet.http.HttpServletRequest request) {
         scheduleOwner(scheduleId, request);
         date = calendarDate(date);
 		boolean success = scheduleService.updateAlarmTime(scheduleId, newTime, alarmEnabled, date);
@@ -210,7 +210,7 @@ public class CalendarController {
 	}
 
 	@PostMapping
-	public ResponseEntity<?> addSchedule(@RequestBody ScheduleAddDTO dto, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> addSchedule(@RequestBody ScheduleAddDTO dto, jakarta.servlet.http.HttpServletRequest request) {
 		dto.setUserId(userAccess.familyUser(request, dto.getUserId()));
         dto.setScheduledDate(calendarDate(dto.getScheduledDate()));
         String type = dto.getType();
@@ -247,7 +247,7 @@ public class CalendarController {
 			@RequestParam(value = "deleteAll", required = false, defaultValue = "false") boolean deleteAll,
 			@RequestParam(value = "userId", required = false) Long userId,
 			@RequestParam(value = "date", required = false) String date,
-			javax.servlet.http.HttpServletRequest request) {
+			jakarta.servlet.http.HttpServletRequest request) {
 
 		userId = userAccess.familyUser(request, userId);
 
@@ -262,7 +262,7 @@ public class CalendarController {
 			@RequestParam(value = "userId", required = false) Long userId, 
 			@RequestParam("yearMonth") String yearMonth,
 			@RequestParam(value = "isFamily", required = false, defaultValue = "false") boolean isFamily,
-			javax.servlet.http.HttpServletRequest request) {
+			jakarta.servlet.http.HttpServletRequest request) {
 		userId = userAccess.familyUser(request, userId);
 		if (userId == null || userId <= 0L) {
 			return ResponseEntity.ok(Collections.emptyList());

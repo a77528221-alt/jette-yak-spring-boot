@@ -54,7 +54,7 @@ public class ChatController {
     }
 
     @PostMapping(value = "/api/chat", consumes = "application/json", produces = "application/json")
-    public ResponseEntity<Map<String, Object>> chat(@RequestBody MedicationChatRequest request, javax.servlet.http.HttpServletRequest http) {
+    public ResponseEntity<Map<String, Object>> chat(@RequestBody MedicationChatRequest request, jakarta.servlet.http.HttpServletRequest http) {
         var session=http.getSession(false);var value=session==null?null:session.getAttribute("userId");
         var response=chatForUser(request,value instanceof Long && (Long)value>0?(Long)value:null);
         return ResponseEntity.status(response.getStatusCode()).header("Cache-Control","no-store").body(response.getBody());
@@ -104,7 +104,7 @@ public class ChatController {
     }
 
     @GetMapping(value="/api/chat/conversations",produces="application/json")
-    public ResponseEntity<?> conversations(javax.servlet.http.HttpServletRequest request){
+    public ResponseEntity<?> conversations(jakarta.servlet.http.HttpServletRequest request){
         Long userId=authenticatedUser(request);
         if(userId==null)return ResponseEntity.status(401).body(Map.of("error","로그인이 필요합니다."));
         try{return ResponseEntity.ok(Map.of("items",history.conversations(userId)));}
@@ -112,7 +112,7 @@ public class ChatController {
     }
 
     @GetMapping(value="/api/chat/conversations/{id}",produces="application/json")
-    public ResponseEntity<?> conversation(@PathVariable("id") long id,javax.servlet.http.HttpServletRequest request){
+    public ResponseEntity<?> conversation(@PathVariable("id") long id,jakarta.servlet.http.HttpServletRequest request){
         Long userId=authenticatedUser(request);
         if(userId==null)return ResponseEntity.status(401).body(Map.of("error","로그인이 필요합니다."));
         try{return ResponseEntity.ok(history.conversation(userId,id));}
@@ -121,7 +121,7 @@ public class ChatController {
     }
 
     @DeleteMapping(value="/api/chat/conversations/{id}",produces="application/json")
-    public ResponseEntity<?> deleteConversation(@PathVariable("id") long id,javax.servlet.http.HttpServletRequest request){
+    public ResponseEntity<?> deleteConversation(@PathVariable("id") long id,jakarta.servlet.http.HttpServletRequest request){
         Long userId=authenticatedUser(request);
         if(userId==null)return ResponseEntity.status(401).body(Map.of("error","로그인이 필요합니다."));
         try{history.delete(userId,id);return ResponseEntity.ok(Map.of("success",true));}
@@ -130,14 +130,14 @@ public class ChatController {
     }
 
     @DeleteMapping(value="/api/chat/conversations",produces="application/json")
-    public ResponseEntity<?> deleteAllConversations(javax.servlet.http.HttpServletRequest request){
+    public ResponseEntity<?> deleteAllConversations(jakarta.servlet.http.HttpServletRequest request){
         Long userId=authenticatedUser(request);
         if(userId==null)return ResponseEntity.status(401).body(Map.of("error","로그인이 필요합니다."));
         try{return ResponseEntity.ok(Map.of("success",true,"deletedCount",history.deleteAll(userId)));}
         catch(DataAccessException e){log.error("챗봇 대화 전체 삭제 실패",e);return ResponseEntity.status(500).body(Map.of("error","대화 기록을 전체 삭제하지 못했습니다."));}
     }
 
-    private static Long authenticatedUser(javax.servlet.http.HttpServletRequest request){
+    private static Long authenticatedUser(jakarta.servlet.http.HttpServletRequest request){
         var session=request.getSession(false);Object value=session==null?null:session.getAttribute("userId");
         return value instanceof Long&&(Long)value>0?(Long)value:null;
     }

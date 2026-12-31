@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.regex.Pattern;
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import javax.sql.DataSource;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
@@ -57,7 +57,7 @@ public class DisplayTimeCheck {
         Path backend=Path.of(args[0]);
         Configuration config=new Configuration();
         for(String mapper:List.of("community/community_mapper.xml","community/notification_mapper.xml","chatbot/chat_history_mapper.xml")) {
-            Path path=backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper").resolve(mapper);
+            Path path=backend.resolve("src/main/resources/mybatis/mapper").resolve(mapper);
             try(var input=Files.newInputStream(path)) {
                 new XMLMapperBuilder(input,config,path.toString(),config.getSqlFragments()).parse();
             }
@@ -152,7 +152,7 @@ public class DisplayTimeCheck {
         }).entrySet()) {
             var field=FamilyController.class.getDeclaredField(entry.getKey());field.setAccessible(true);field.set(controller,entry.getValue());
         }
-        check(controller.getMyInvitations(null,null).getStatusCodeValue()==200,"invitation timestamp query succeeds");
+        check(controller.getMyInvitations(null,null).getStatusCode().value()==200,"invitation timestamp query succeeds");
         check(captured[0]!=null&&captured[0].contains("i.RECEIVER_ID = ?"),"invitation query remains scoped to the recipient");
         return captured[0];
     }

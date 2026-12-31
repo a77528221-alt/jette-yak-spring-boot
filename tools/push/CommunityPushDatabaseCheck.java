@@ -39,7 +39,7 @@ public class CommunityPushDatabaseCheck {
             settings.getProperty("jdbc.username"), settings.getProperty("jdbc.password"));
         Configuration configuration = new Configuration(new Environment("community-push-check", new SpringManagedTransactionFactory(), source));
         for (String file : List.of("push_mapper.xml", "community_push_mapper.xml")) {
-            Path mapper = backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper/" + file);
+            Path mapper = backend.resolve("src/main/resources/mybatis/mapper/" + file);
             try (InputStream stream = Files.newInputStream(mapper)) {
                 new XMLMapperBuilder(stream, configuration, mapper.toString(), configuration.getSqlFragments()).parse();
             }

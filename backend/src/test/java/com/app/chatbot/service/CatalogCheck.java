@@ -36,7 +36,7 @@ public class CatalogCheck {
   var ds=new UnpooledDataSource(p.getProperty("jdbc.driver"),p.getProperty("jdbc.url"),p.getProperty("jdbc.username"),p.getProperty("jdbc.password"));
   var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));
   for(String name:List.of("chatbot/catalog_mapper.xml","guide/guide_mapper.xml")){
-   var file=base.resolve("src/main/webapp/WEB-INF/mybatis/mapper/"+name);try(var in=Files.newInputStream(file)){new XMLMapperBuilder(in,config,file.toString(),config.getSqlFragments()).parse();}
+   var file=base.resolve("src/main/resources/mybatis/mapper/"+name);try(var in=Files.newInputStream(file)){new XMLMapperBuilder(in,config,file.toString(),config.getSqlFragments()).parse();}
   }
   try(var session=new SqlSessionFactoryBuilder().build(config).openSession()){
    var dao=new CatalogDao(session);var svc=new CatalogService(dao,new DurGuideService(new MedicationGuideDao(session)));

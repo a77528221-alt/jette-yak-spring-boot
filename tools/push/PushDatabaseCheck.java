@@ -29,7 +29,7 @@ public class PushDatabaseCheck {
         DriverManagerDataSource source = new DriverManagerDataSource(settings.getProperty("jdbc.url"),
             settings.getProperty("jdbc.username"), settings.getProperty("jdbc.password"));
         Configuration configuration = new Configuration(new Environment("push-check", new SpringManagedTransactionFactory(), source));
-        Path mapper = backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper/push_mapper.xml");
+        Path mapper = backend.resolve("src/main/resources/mybatis/mapper/push_mapper.xml");
         try (InputStream stream = Files.newInputStream(mapper)) {
             new XMLMapperBuilder(stream, configuration, mapper.toString(), configuration.getSqlFragments()).parse();
         }

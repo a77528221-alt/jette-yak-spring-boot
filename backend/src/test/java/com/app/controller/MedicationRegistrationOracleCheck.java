@@ -9,8 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.logging.nologging.NoLoggingImpl;
@@ -76,7 +76,7 @@ public class MedicationRegistrationOracleCheck {
     }
 
     private static void success(ResponseEntity<?> response, String label) {
-        check(response.getStatusCodeValue() == 200, label + ": HTTP 200");
+        check(response.getStatusCode().value() == 200, label + ": HTTP 200");
         check(response.getBody() instanceof Map<?, ?> data && Boolean.TRUE.equals(data.get("success")), label + ": saved result");
     }
 
@@ -120,7 +120,7 @@ public class MedicationRegistrationOracleCheck {
         config.setJdbcTypeForNull(JdbcType.NULL);
         config.setLogImpl(NoLoggingImpl.class);
         for (String name : List.of("user_mapper.xml", "schedule/schedule_mapper.xml", "guide/guide_mapper.xml")) {
-            Path mapper = backend.resolve("src/main/webapp/WEB-INF/mybatis/mapper").resolve(name);
+            Path mapper = backend.resolve("src/main/resources/mybatis/mapper").resolve(name);
             try (var in = Files.newInputStream(mapper)) {
                 new XMLMapperBuilder(in, config, mapper.toString(), config.getSqlFragments()).parse();
             }

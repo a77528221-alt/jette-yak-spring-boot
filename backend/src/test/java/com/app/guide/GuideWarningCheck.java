@@ -44,7 +44,7 @@ public class GuideWarningCheck {
         };
         var controller = new MedicationGuideController(dao, dur, gemini);
         var fast = controller.get("A", false);
-        check(fast.getStatusCodeValue() == 200 && generated[0] == 0 && updated[0] == 0, "warning lookup avoids AI and AI cache writes");
+        check(fast.getStatusCode().value() == 200 && generated[0] == 0 && updated[0] == 0, "warning lookup avoids AI and AI cache writes");
         var body = (Map<?, ?>) fast.getBody();
         check(((DurGuideService.DurResult) body.get("dur")).items().get(0).getAgeBase().equals("12세 미만"), "age condition remains in warning response");
         check(((MedicationGuideDto) body.get("medication")).getUsageDosage().equals("원문: 1일 2회, 1회 1정"), "original dosage remains unchanged");
@@ -52,7 +52,7 @@ public class GuideWarningCheck {
         check(generated[0] == 1 && updated[0] == 1, "detail lookup generates and stores missing AI summary");
         controller.get("A", true);
         check(generated[0] == 1, "existing AI summary is reused");
-        check(controller.get("missing", false).getStatusCodeValue() == 404, "missing product is still a missing product");
+        check(controller.get("missing", false).getStatusCode().value() == 404, "missing product is still a missing product");
         System.out.println("PASS: " + checks + " guide warning and AI separation checks");
     }
 }

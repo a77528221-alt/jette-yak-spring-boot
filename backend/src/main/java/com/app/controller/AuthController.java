@@ -41,7 +41,7 @@ public class AuthController {
     private static final String PASSWORD_RESET_SESSION_KEY = "verifiedPasswordReset";
 
     @PostMapping("/login")
-    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request, javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<LoginResponse> login(@RequestBody LoginRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         User user = request.getUsername() == null ? null : userMapper.findByLoginId(request.getUsername());
         boolean isValid = user != null && request.getPassword() != null
                 && user.getPasswordHash().equals(PasswordUtil.sha256(request.getPassword()));
@@ -61,7 +61,7 @@ public class AuthController {
                 pushSubscriptionService.removeForSession(httpRequest);
                 oldSession.invalidate();
             }
-            javax.servlet.http.HttpSession session = httpRequest.getSession(true);
+            jakarta.servlet.http.HttpSession session = httpRequest.getSession(true);
             session.setAttribute("userId", user.getUserId());
             session.setAttribute("username", user.getLoginId());
             session.setAttribute("role", user.getRole() == null ? "USER" : user.getRole());
@@ -83,7 +83,7 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public ResponseEntity<?> logout(javax.servlet.http.HttpServletRequest request) {
+    public ResponseEntity<?> logout(jakarta.servlet.http.HttpServletRequest request) {
         var session=request.getSession(false);
         if(session!=null) {
             // 다른 기기의 구독은 유지하고 현재 로그인 세션에 연결한 기기만 해제
@@ -94,7 +94,7 @@ public class AuthController {
     }
 
     @PostMapping("/demo")
-    public ResponseEntity<LoginResponse> demoLogin(javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<LoginResponse> demoLogin(jakarta.servlet.http.HttpServletRequest httpRequest) {
         String targetUsername = "test12";
         User user = userMapper.findByLoginId(targetUsername);
         if (user == null) {
@@ -112,7 +112,7 @@ public class AuthController {
                 pushSubscriptionService.removeForSession(httpRequest);
                 oldSession.invalidate();
             }
-            javax.servlet.http.HttpSession session = httpRequest.getSession(true);
+            jakarta.servlet.http.HttpSession session = httpRequest.getSession(true);
             session.setAttribute("userId", user.getUserId());
             session.setAttribute("username", user.getLoginId());
             session.setAttribute("role", user.getRole() == null ? "USER" : user.getRole());
@@ -167,7 +167,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password/send-code")
-    public ResponseEntity<?> sendPasswordResetCode(@RequestBody PasswordResetRequest request, javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<?> sendPasswordResetCode(@RequestBody PasswordResetRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         User user = findUserByUsernameAndEmail(request.getUsername(), request.getEmail());
         if (user == null) {
             return ResponseEntity.status(404).body(java.util.Map.of("message", "아이디와 이메일이 일치하는 계정을 찾을 수 없습니다."));
@@ -186,7 +186,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password/verify-code")
-    public ResponseEntity<?> verifyPasswordResetCode(@RequestBody PasswordResetRequest request, javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<?> verifyPasswordResetCode(@RequestBody PasswordResetRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         User user = findUserByUsernameAndEmail(request.getUsername(), request.getEmail());
         String email = request.getEmail() == null ? "" : request.getEmail().trim();
         if (user == null || !emailVerificationService.verifyCode(email, request.getCode())) {
@@ -200,7 +200,7 @@ public class AuthController {
     }
 
     @PostMapping("/reset-password")
-    public ResponseEntity<?> resetPassword(@RequestBody PasswordResetRequest request, javax.servlet.http.HttpServletRequest httpRequest) {
+    public ResponseEntity<?> resetPassword(@RequestBody PasswordResetRequest request, jakarta.servlet.http.HttpServletRequest httpRequest) {
         User user = findUserByUsernameAndEmail(request.getUsername(), request.getEmail());
         String email = request.getEmail() == null ? "" : request.getEmail().trim();
         var session = httpRequest.getSession(false);

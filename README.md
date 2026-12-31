@@ -1,5 +1,7 @@
 # Jette-Yak
 
+- [백엔드 Spring Boot 전환 정리와 실행 방법](backend/SPRING_BOOT.md)
+
 ## 모바일 웹·PWA
 
 홈 화면 설치, 공용 오프라인 안내, 확인 후 업데이트를 지원한다. 로컬 검증에는 `frontend`에서 `npm run build` 후 `npm run preview`를 사용한다.

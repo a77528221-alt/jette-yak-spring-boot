@@ -19,7 +19,7 @@ public class ExpandedChatCheck {
   var ds=new UnpooledDataSource(p.getProperty("jdbc.driver"),p.getProperty("jdbc.url"),p.getProperty("jdbc.username"),p.getProperty("jdbc.password"));
   var conf=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));
   for(String name:List.of("chatbot/catalog_mapper.xml","chatbot/chatbot_mapper.xml","guide/guide_mapper.xml")){
-   var f=base.resolve("src/main/webapp/WEB-INF/mybatis/mapper/"+name);try(var in=Files.newInputStream(f)){new XMLMapperBuilder(in,conf,f.toString(),conf.getSqlFragments()).parse();}
+   var f=base.resolve("src/main/resources/mybatis/mapper/"+name);try(var in=Files.newInputStream(f)){new XMLMapperBuilder(in,conf,f.toString(),conf.getSqlFragments()).parse();}
   }
   var ai=new GeminiService(){@Override public String analyzeQuestion(String q,String selected){return analysis;}@Override public String ask(String q,String refs){answerCalls++;return "test";}};
   try(var session=new SqlSessionFactoryBuilder().build(conf).openSession()){
@@ -28,7 +28,7 @@ public class ExpandedChatCheck {
    var request=new MedicationChatRequest();request.setQuestion("임산부가 먹으면 안되는 약들이 뭐야?");
    analysis=intent("DB_SEARCH",new CatalogQuery("MEDICATIONS",List.of(),1,"","","ANY"));
    var result=controller.chat(request);var data=json.valueToTree(result.getBody());
-   check(result.getStatusCodeValue()==200 && data.path("catalog").path("total").asInt()>0,"pregnancy question returns public product catalog");
+   check(result.getStatusCode().value()==200 && data.path("catalog").path("total").asInt()>0,"pregnancy question returns public product catalog");
    check(data.path("sources").isEmpty()&&!data.has("activeMedication"),"catalog does not silently select a product");
    check(data.path("catalog").path("items").get(0).path("durEvidence").get(0).has("grade"),"pregnancy grade accompanies product evidence");
    Files.writeString(Path.of(args[1]),json.writeValueAsString(result.getBody()));
@@ -37,10 +37,10 @@ public class ExpandedChatCheck {
    check(data.path("durReports").get(0).path("items").get(0).path("ageBase").asText().contains("12"),"age criterion retained");
    check(answerCalls==0,"DUR and catalog replies do not invent AI medical explanations");
    var invalid=json.readTree("{\"query\":{\"kind\":\"USERS\",\"filters\":[],\"tabooType\":0,\"grade\":\"\",\"ageBase\":\"\",\"status\":\"ANY\"},\"page\":1}");
-   check(controller.catalog(invalid).getStatusCodeValue()==400,"controller rejects private table query");
+   check(controller.catalog(invalid).getStatusCode().value()==400,"controller rejects private table query");
    var query=new CatalogQuery("MEDICATIONS",List.of(new CatalogQuery.Filter("COMPANY","삼진"),new CatalogQuery.Filter("CATEGORY","일반")),0,"","","ANY");
    var response=controller.catalog(json.valueToTree(Map.of("query",query,"page",1)));var items=json.valueToTree(response.getBody()).path("items");
-   check(response.getStatusCodeValue()==200&&!items.isEmpty(),"multiple search filters combined");
+   check(response.getStatusCode().value()==200&&!items.isEmpty(),"multiple search filters combined");
    for(var item:items)check(item.path("entpName").asText().contains("삼진")&&item.path("etcOtcCode").asText().contains("일반"),"AND filters respected");
   }
   System.out.println("TOTAL "+checks);

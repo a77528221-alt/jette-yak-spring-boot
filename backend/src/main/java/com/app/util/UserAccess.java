@@ -1,6 +1,6 @@
 package com.app.util;
 
-import javax.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequest;
 import com.app.domain.User;
 import com.app.mapper.UserMapper;
 import org.springframework.http.HttpStatus;

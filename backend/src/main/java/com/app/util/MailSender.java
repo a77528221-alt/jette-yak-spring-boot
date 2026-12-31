@@ -4,22 +4,22 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import javax.mail.Message;
-import javax.mail.MessagingException;
-import javax.mail.PasswordAuthentication;
-import javax.mail.Session;
-import javax.mail.Transport;
-import javax.mail.internet.InternetAddress;
-import javax.mail.internet.MimeBodyPart;
-import javax.mail.internet.MimeMessage;
-import javax.mail.internet.MimeMultipart;
+import jakarta.mail.Message;
+import jakarta.mail.MessagingException;
+import jakarta.mail.PasswordAuthentication;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
+import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
 import java.io.InputStream;
 import java.util.Properties;
 
 /**
  * SMTP로 인증번호 메일을 보내는 유틸리티.
  * mail.properties (classpath:config/) 값을 사용합니다.
- * pom.xml에 com.sun.mail:javax.mail 의존성이 필요합니다.
+ * build.gradle에 org.eclipse.angus:jakarta.mail 의존성이 필요합니다.
  */
 @Component
 public class MailSender implements InitializingBean {
@@ -89,7 +89,7 @@ public class MailSender implements InitializingBean {
         props.put("mail.smtp.timeout", "10000");           // 10초
         props.put("mail.smtp.writetimeout", "10000");      // 10초
 
-        Session session = Session.getInstance(props, new javax.mail.Authenticator() {
+        Session session = Session.getInstance(props, new jakarta.mail.Authenticator() {
             @Override
             protected PasswordAuthentication getPasswordAuthentication() {
                 return new PasswordAuthentication(effectiveUsername, effectivePassword);

@@ -6,8 +6,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 import com.app.dao.ScheduleDAO;
@@ -64,14 +64,14 @@ public class MedicationRegistrationCheck {
             action.run();
             throw new AssertionError(message + ": request accepted");
         } catch (ResponseStatusException error) {
-            check(error.getStatus().value() == expected, message);
+            check(error.getStatusCode().value() == expected, message);
         }
         check(writes == before, message + ": no save");
     }
 
     @SuppressWarnings("unchecked")
     private static void response(ResponseEntity<?> result, int status, boolean success, String message) {
-        check(result.getStatusCodeValue() == status, message + ": HTTP status");
+        check(result.getStatusCode().value() == status, message + ": HTTP status");
         check(Boolean.valueOf(success).equals(((Map<String, Object>) result.getBody()).get("success")),
                 message + ": application result");
     }

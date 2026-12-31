@@ -18,7 +18,7 @@ public class DurGuideCheck {
  String base=args[0];var p=new Properties();try(var r=Files.newBufferedReader(Path.of(base,"src/main/resources/config/db.properties"))){p.load(r);}
  var ds=new UnpooledDataSource(p.getProperty("jdbc.driver"),p.getProperty("jdbc.url"),p.getProperty("jdbc.username"),p.getProperty("jdbc.password"));
  var config=new Configuration(new Environment("test",new JdbcTransactionFactory(),ds));
- var mapper=Path.of(base,"src/main/webapp/WEB-INF/mybatis/mapper/guide/guide_mapper.xml");
+ var mapper=Path.of(base,"src/main/resources/mybatis/mapper/guide/guide_mapper.xml");
  try(var in=Files.newInputStream(mapper)){new XMLMapperBuilder(in,config,mapper.toString(),config.getSqlFragments()).parse();}
  try(var session=new SqlSessionFactoryBuilder().build(config).openSession();var connection=ds.getConnection()){
  var dao=new MedicationGuideDao(session);var service=new DurGuideService(dao);
@@ -39,8 +39,8 @@ public class DurGuideCheck {
  }}
  }
  var result=service.find("Acetaminophen/UNMATCHED_TEST");check(result.matchedIngredients().contains("Acetaminophen")&&result.unmatchedIngredients().contains("UNMATCHED_TEST"),"partial coverage disclosed");
- var controller=new MedicationGuideController(dao,service);check(controller.get("202106092").getStatusCodeValue()==200,"medication guide including DUR response");
- check(controller.get("missing").getStatusCodeValue()==404,"missing medication still 404");
+ var controller=new MedicationGuideController(dao,service);check(controller.get("202106092").getStatusCode().value()==200,"medication guide including DUR response");
+ check(controller.get("missing").getStatusCode().value()==404,"missing medication still 404");
  System.out.println("TOTAL "+checks+" checks passed");
  }
  }

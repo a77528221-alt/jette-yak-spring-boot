@@ -92,7 +92,7 @@ public class GeminiService {
         return apiKey != null && !apiKey.isBlank();
     }
 
-    @javax.annotation.PostConstruct
+    @jakarta.annotation.PostConstruct
     public void startTrendScheduler() {
         if (supplementRuleBook != null && isAvailable()) {
             supplementRuleBook.scheduleDailyTrendUpdate(this);
@@ -1060,7 +1060,7 @@ public class GeminiService {
                 new HttpEntity<>(body, headers), JsonNode.class);
         } catch (RestClientResponseException e) {
             // 공급자 오류 본문에는 사용자 질문이 포함될 수 있으므로 예외나 로그에 원문을 남기지 않는다.
-            int status = e.getRawStatusCode();
+            int status = e.getStatusCode().value();
             if (status == 429)
                 throw new GeminiException(429, "Gemini API 사용 한도에 도달했습니다. 잠시 후 다시 시도하거나 AI Studio에서 할당량을 확인해주세요.");
             if (status == 401 || status == 403)

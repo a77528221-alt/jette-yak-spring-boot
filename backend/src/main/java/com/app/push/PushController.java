@@ -6,8 +6,8 @@ import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 import com.app.util.UserAccess;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -94,7 +94,7 @@ public class PushController {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "제때약 화면에서 알림을 설정해 주세요.");
     }
     @ExceptionHandler(ResponseStatusException.class) public ResponseEntity<Map<String,Object>> error(ResponseStatusException error) {
-        return ResponseEntity.status(error.getStatus()).header("Cache-Control", "no-store")
+        return ResponseEntity.status(error.getStatusCode()).header("Cache-Control", "no-store")
             .body(Map.of("message", error.getReason() == null ? "알림 요청을 처리하지 못했어요." : error.getReason()));
     }
 }

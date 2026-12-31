@@ -45,7 +45,7 @@ public class PrescriptionController {
     public ResponseEntity<?> uploadPrescription(
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "userId", required = false) Long userId,
-            javax.servlet.http.HttpServletRequest request) {
+            jakarta.servlet.http.HttpServletRequest request) {
 
         userId = userAccess.familyUser(request, userId);
 
@@ -91,7 +91,7 @@ public class PrescriptionController {
     @GetMapping(value = "/latest", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> getLatestPrescription(
             @RequestParam(value = "userId", required = false) Long userId,
-            javax.servlet.http.HttpServletRequest request) {
+            jakarta.servlet.http.HttpServletRequest request) {
 
         userId = userAccess.familyUser(request, userId);
 
@@ -132,7 +132,7 @@ public class PrescriptionController {
     @GetMapping(value = "/list", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> getPrescriptionList(
             @RequestParam(value = "userId", required = false) Long userId,
-            javax.servlet.http.HttpServletRequest request) {
+            jakarta.servlet.http.HttpServletRequest request) {
 
         userId = userAccess.familyUser(request, userId);
 
@@ -166,7 +166,7 @@ public class PrescriptionController {
      */
     @GetMapping(value = "/{prescriptionId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> getPrescriptionDetail(@PathVariable("prescriptionId") Long prescriptionId,
-            javax.servlet.http.HttpServletRequest request) {
+            jakarta.servlet.http.HttpServletRequest request) {
         userAccess.currentUser(request);
         PrescriptionDTO existing = prescriptionService.getPrescriptionDetail(prescriptionId);
         if (existing != null) userAccess.familyUser(request, existing.getUserId());
@@ -198,7 +198,7 @@ public class PrescriptionController {
     @PutMapping(value = "/{prescriptionId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> updatePrescription(
             @PathVariable("prescriptionId") Long prescriptionId,
-            @RequestBody PrescriptionDTO dto, javax.servlet.http.HttpServletRequest request) {
+            @RequestBody PrescriptionDTO dto, jakarta.servlet.http.HttpServletRequest request) {
         userAccess.currentUser(request);
         PrescriptionDTO existing = prescriptionService.getPrescriptionDetail(prescriptionId);
         if (existing == null) return ResponseEntity.notFound().build();
@@ -234,7 +234,7 @@ public class PrescriptionController {
     public ResponseEntity<?> deletePrescription(
             @PathVariable("prescriptionId") Long prescriptionId,
             @RequestParam(value = "userId", required = false) Long userId,
-            javax.servlet.http.HttpServletRequest request) {
+            jakarta.servlet.http.HttpServletRequest request) {
 
         userId = userAccess.familyUser(request, userId);
 

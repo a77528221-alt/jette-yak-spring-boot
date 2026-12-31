@@ -4,7 +4,6 @@ import com.app.service.UserService;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -24,7 +23,6 @@ public class FamilyController {
 
 
 	@Autowired
-	@Qualifier("data_source")
 	private DataSource dataSource;
 	
 	@Autowired
@@ -41,7 +39,7 @@ public class FamilyController {
 			@PathVariable("targetUserId") Long targetUserId,
 			@RequestBody(required = false) Map<String, Object> req,
 			@RequestParam(value = "userId", required = false) Long paramUserId,
-			javax.servlet.http.HttpServletRequest request) {
+			jakarta.servlet.http.HttpServletRequest request) {
 
 		Map<String, Object> response = new HashMap<>();
 
@@ -141,7 +139,7 @@ public class FamilyController {
 	public ResponseEntity<Map<String, Object>> leaveFamily(
 			@RequestBody(required = false) Map<String, Object> req,
 			@RequestParam(value = "userId", required = false) Long paramUserId,
-			javax.servlet.http.HttpServletRequest request) {
+			jakarta.servlet.http.HttpServletRequest request) {
 
 		Map<String, Object> response = new HashMap<>();
 
@@ -345,7 +343,7 @@ public class FamilyController {
 	 * Body: { "userId": 1, "familyName": "우리 가족" }
 	 */
 	@PostMapping(value = "/create", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> createFamily(@RequestBody(required = false) Map<String, Object> req, javax.servlet.http.HttpServletRequest httpRequest) {
+	public ResponseEntity<?> createFamily(@RequestBody(required = false) Map<String, Object> req, jakarta.servlet.http.HttpServletRequest httpRequest) {
         if (req == null) return ResponseEntity.badRequest().body(Map.of("success", false, "message", "요청 데이터가 없습니다."));
         Long userId = userAccess.familyManager(httpRequest, com.app.util.UserAccess.requestedId(req.get("userId")), true);
 
@@ -480,7 +478,7 @@ public class FamilyController {
 	 * GET /api/family/members?userId=1
 	 */
 	@GetMapping("/members")
-	public ResponseEntity<?> getFamilyMembers(@RequestParam(value = "userId", required = false) Long userId, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> getFamilyMembers(@RequestParam(value = "userId", required = false) Long userId, jakarta.servlet.http.HttpServletRequest request) {
         userId = userAccess.familyUser(request, userId);
 		List<Map<String, Object>> members = new ArrayList<>();
 
@@ -536,7 +534,7 @@ public class FamilyController {
 	 * POST /api/family/rename
 	 */
 	@PostMapping(value = "/rename", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> renameFamily(@RequestBody(required = false) Map<String, Object> req, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> renameFamily(@RequestBody(required = false) Map<String, Object> req, jakarta.servlet.http.HttpServletRequest request) {
 		if (req == null) {
 			return ResponseEntity.badRequest().body(Map.of("success", false, "message", "요청 데이터가 없습니다."));
 		}
@@ -567,7 +565,7 @@ public class FamilyController {
 	 * POST /api/family/members
 	 */
 	@PostMapping(value = "/members", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> addFamilyMember(@RequestBody Map<String, Object> req, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> addFamilyMember(@RequestBody Map<String, Object> req, jakarta.servlet.http.HttpServletRequest request) {
         Long guardianId = userAccess.familyManager(request, com.app.util.UserAccess.requestedId(req.get("guardianId")), true);
 		Connection conn = null;
 		try {
@@ -698,7 +696,7 @@ public class FamilyController {
 	 * Body: { "senderId": 1, "targetLoginId": "user123" }
 	 */
 	@PostMapping(value = "/invite", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> sendInvitation(@RequestBody Map<String, Object> req, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> sendInvitation(@RequestBody Map<String, Object> req, jakarta.servlet.http.HttpServletRequest request) {
         Long senderId = userAccess.familyManager(request, com.app.util.UserAccess.requestedId(req.get("senderId")), true);
 		Connection conn = null;
 		try {
@@ -820,7 +818,7 @@ public class FamilyController {
 	 * GET /api/family/invitations?userId=2
 	 */
 	@GetMapping("/invitations")
-	public ResponseEntity<?> getMyInvitations(@RequestParam(value = "userId", required = false) Long userId, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> getMyInvitations(@RequestParam(value = "userId", required = false) Long userId, jakarta.servlet.http.HttpServletRequest request) {
         userId = userAccess.selfUser(request, userId, null);
 		List<Map<String, Object>> list = new ArrayList<>();
 		// 초대 생성의 SYSDATE(UTC DATE)를 응답에서 한국 시각의 24시간제로 변환한다.
@@ -858,7 +856,7 @@ public class FamilyController {
 	 * Body: { "inviteId": 1, "userId": 2, "action": "ACCEPT" 또는 "REJECT" }
 	 */
 	@PostMapping(value = "/invitations/respond", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-	public ResponseEntity<?> respondInvitation(@RequestBody Map<String, Object> req, javax.servlet.http.HttpServletRequest request) {
+	public ResponseEntity<?> respondInvitation(@RequestBody Map<String, Object> req, jakarta.servlet.http.HttpServletRequest request) {
 		Long userId = userAccess.selfUser(request, com.app.util.UserAccess.requestedId(req.get("userId")), null);
         Long inviteId = com.app.util.UserAccess.requestedId(req.get("inviteId"));
         if (inviteId == null || inviteId <= 0) return ResponseEntity.badRequest().body(Map.of("success", false));
