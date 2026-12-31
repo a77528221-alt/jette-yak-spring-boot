@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createIntakeGate, saveIntakeStatus } from './intakeApi.js'
+import { createIntakeGate, saveIntakeStatus } from './intakeApi.ts'
 
 test('요청 잠금은 완료 전 두 번째 실행을 막고 완료 뒤 다시 허용', () => {
   const gate = createIntakeGate()

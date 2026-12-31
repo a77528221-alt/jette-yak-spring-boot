@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readCsrfToken, withCsrf } from './csrf.js';
+import { readCsrfToken, withCsrf } from './csrf.ts';
 
 function browser(cookie = '') {
   const calls = [];

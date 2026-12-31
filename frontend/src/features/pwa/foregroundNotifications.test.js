@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import stripTypes from '../../../../tools/qa/strip-types.cjs';
 import vm from 'node:vm';
-import { showForegroundNotification } from './foregroundNotifications.js';
+import { showForegroundNotification } from './foregroundNotifications.ts';
+
+const { readSource } = stripTypes;
 
 const origin = 'https://jette-yak.example';
 
@@ -120,7 +123,7 @@ test('브라우저 API 속성 접근 오류도 false로 끝남', async () => {
 
 for (const serverPushActive of [false, true]) {
 test(`실제 복약 검사에서 정시 모달·앱 내부 알림 유지, 서버 푸시 ${serverPushActive ? '연결 시 OS 알림 중복 방지' : '미연결 시 모바일 오류도 처리'}`, async () => {
-  const source = await readFile(new URL('../../App.jsx', import.meta.url), 'utf8');
+  const source = readSource(fileURLToPath(new URL('../../App.tsx', import.meta.url)));
   const start = source.indexOf('    const triggerCheck = async () => {');
   const end = source.indexOf('\n    triggerCheck();', start);
   assert.ok(start >= 0 && end > start);

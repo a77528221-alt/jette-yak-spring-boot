@@ -192,10 +192,10 @@ npm.cmd run preview -- --host 127.0.0.1 --port 4173 --strictPort
 | `backend/src/main/resources/mybatis/mapper/community_push_mapper.xml` | 읽지 않은 커뮤니티 알림·전송 권한·재시도 SQL |
 | `backend/src/main/java/com/app/push/WebPushSender.java` | VAPID 서명·암호화·HTTPS 전송 |
 | `backend/src/main/resources/mybatis/mapper/push_mapper.xml` | 구독과 전송 기록 SQL |
-| `frontend/src/features/pwa/pushClient.js` | 브라우저 지원·권한·기기 구독·API 통신 |
-| `frontend/src/features/pwa/useBackgroundPush.js` | 로그인 계정과 기기 연결 상태 관리 |
-| `frontend/src/features/pwa/PushSettings.jsx` | 마이페이지의 기기별 알림 설정 |
-| `frontend/build/pwaPlugin.js` | 푸시 수신·OS 알림 표시·클릭 이동 |
+| `frontend/src/features/pwa/pushClient.ts` | 브라우저 지원·권한·기기 구독·API 통신 |
+| `frontend/src/features/pwa/useBackgroundPush.ts` | 로그인 계정과 기기 연결 상태 관리 |
+| `frontend/src/features/pwa/PushSettings.tsx` | 마이페이지의 기기별 알림 설정 |
+| `frontend/build/pwaPlugin.ts` | 푸시 수신·OS 알림 표시·클릭 이동 |
 | `tools/push/generate-vapid-keys.mjs` | 저장소 밖에 서버 키를 한 번만 생성 |
 
 공식 참고: [WebKit iOS·iPadOS 홈 화면 Web Push](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), [MDN Push API](https://developer.mozilla.org/en-US/docs/Web/API/Push_API), [webpush-java](https://github.com/web-push-libs/webpush-java).

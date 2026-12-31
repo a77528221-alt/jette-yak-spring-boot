@@ -1,16 +1,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
+const { readSource } = require('./strip-types.cjs');
 
 const frontend = process.env.JETTE_QA_FRONTEND_ROOT || path.resolve(__dirname, '../../frontend');
-const hookPath = process.env.JETTE_QA_MAIN_HOOK || path.join(frontend, 'src/features/main/hooks/useMainPageData.js');
+const hookPath = process.env.JETTE_QA_MAIN_HOOK || path.join(frontend, 'src/features/main/hooks/useMainPageData.ts');
 
 // 실제 훅과 순수 유틸을 실행하되 React 렌더, 요청, 브라우저 이벤트만 메모리에서 대신합니다.
 async function fixture(options = {}) {
-  const utils = await import(pathToFileURL(path.join(frontend, 'src/features/main/utils/mainPageUtils.js')));
+  const utils = await import(pathToFileURL(path.join(frontend, 'src/features/main/utils/mainPageUtils.ts')));
   const slots = [];
   const calendarRequests = [];
   const listeners = new Map();
@@ -68,7 +68,7 @@ async function fixture(options = {}) {
     },
   };
   const prescriptions = options.prescriptions || [prescription(10, 100), prescription(20, 200)];
-  const source = fs.readFileSync(hookPath, 'utf8')
+  const source = readSource(hookPath)
     .replace(/^import[\s\S]*?;\r?\n/gm, '')
     .replace('export function useMainPageData', 'function useMainPageData');
   const useMainPageData = vm.runInNewContext(`${source}\nuseMainPageData`, {

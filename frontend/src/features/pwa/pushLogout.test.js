@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import stripTypes from '../../../../tools/qa/strip-types.cjs';
 import vm from 'node:vm';
 
-const source = await readFile(new URL('../../App.jsx', import.meta.url), 'utf8');
+const { readSource } = stripTypes;
+
+const source = readSource(fileURLToPath(new URL('../../App.tsx', import.meta.url)));
 const start = source.indexOf('  const handleLogout = async () => {');
 const end = source.indexOf('\n  const handleUserUpdated', start);
 assert.ok(start >= 0 && end > start);

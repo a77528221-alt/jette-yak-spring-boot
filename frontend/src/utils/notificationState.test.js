@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mergeNotificationItems } from './notificationState.js'
+import { mergeNotificationItems } from './notificationState.ts'
 
 test('30초 조회가 실시간 복약 알림을 지우지 않음', () => {
   const realtime = { id: 'realtime-dose-main-08:00', read: false }

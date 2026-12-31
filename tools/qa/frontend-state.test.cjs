@@ -4,10 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
+const { readSource } = require('./strip-types.cjs');
 const root = path.resolve(__dirname, '../../frontend');
 const stage = process.env.JETTE_QA_STAGE;
 const sourcePath = file => stage && fs.existsSync(path.join(stage, file)) ? path.join(stage, file) : path.join(root, file);
-const source = file => fs.readFileSync(sourcePath(file), 'utf8').replace(/\r\n/g, '\n');
+const source = file => readSource(sourcePath(file));
 const quietConsole = { warn() {}, error() {} };
 
 // 네트워크 완료 전/후를 직접 제어하며 실제 조회 콜백을 실행합니다.
@@ -29,8 +30,8 @@ function deferred() {
 }
 
 const dailyPages = [
-  ['캘린더', 'src/calendarpage/CalendarPage.jsx', '7|2026-10-08'],
-  ['가족', 'src/features/family/FamilyPage.jsx', '7|all|2026-10-08'],
+  ['캘린더', 'src/calendarpage/CalendarPage.tsx', '7|2026-10-08'],
+  ['가족', 'src/features/family/FamilyPage.tsx', '7|all|2026-10-08'],
 ];
 
 for (const [label, file] of dailyPages) {
@@ -47,7 +48,7 @@ for (const [label, file] of dailyPages) {
 
 test('공용 날짜 선택기: 닫기 경로에서 연도·월 하위 메뉴 상태도 정리', () => {
   const state = { open: true, yearOpen: true, monthOpen: true };
-  callback('src/components/ui/DatePicker.jsx', 'closePicker', {
+  callback('src/components/ui/DatePicker.tsx', 'closePicker', {
     setIsOpen: value => { state.open = value; },
     setIsYearMenuOpen: value => { state.yearOpen = value; },
     setIsMonthMenuOpen: value => { state.monthOpen = value; },
@@ -57,7 +58,7 @@ test('공용 날짜 선택기: 닫기 경로에서 연도·월 하위 메뉴 상
 
 for (const [label, file, expectedKey] of dailyPages) {
   test(`${label}: 늦은 이전 날짜 응답이 최근 목록과 로딩 완료 키를 덮지 않음`, async () => {
-    const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.js')));
+    const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.ts')));
     const requests = [];
     const state = { rows: [{ scheduleId: 0 }], key: null, writes: 0 };
     const load = callback(file, 'fetchDailySchedules', {
@@ -79,7 +80,7 @@ for (const [label, file, expectedKey] of dailyPages) {
   });
 
   test(`${label}: 조회 실패도 현재 날짜 로딩을 끝냄`, async () => {
-    const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.js')));
+    const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.ts')));
     const state = { rows: [{ scheduleId: 1 }], key: null };
     const load = callback(file, 'fetchDailySchedules', {
       currentUserId: 7, selectedMemberId: 'all', selectedDate: '2026-10-08',
@@ -94,9 +95,9 @@ for (const [label, file, expectedKey] of dailyPages) {
 }
 
 test('캘린더: 같은 날짜의 백그라운드 조회 실패는 표시 중인 복약 상태를 보존', async () => {
-  const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.js')));
+  const { createLatestRequest } = await import(pathToFileURL(sourcePath('src/utils/latestRequest.ts')));
   const state = { rows: [{ scheduleId: 1, takenAt: '2026-10-08T09:00' }], key: null };
-  const load = callback('src/calendarpage/CalendarPage.jsx', 'fetchDailySchedules', {
+  const load = callback('src/calendarpage/CalendarPage.tsx', 'fetchDailySchedules', {
     currentUserId: 7, dailyRequests: createLatestRequest(), console: quietConsole,
     fetch: async () => ({ ok: false }), setSchedules: rows => { state.rows = rows; },
     setDailyLoadedKey: key => { state.key = key; },
@@ -107,7 +108,7 @@ test('캘린더: 같은 날짜의 백그라운드 조회 실패는 표시 중인
 });
 
 test('마이페이지: 미설정 알림값과 부모에서 바뀐 설정을 안전하게 표시', () => {
-  const text = source('src/features/mypage/MyPage.jsx');
+  const text = source('src/features/mypage/MyPage.tsx');
   const start = text.indexOf('  const pushEnabled = ');
   const end = text.indexOf(';', start) + 1;
   const display = (user, pushOverride) => vm.runInNewContext(`(() => { ${text.slice(start, end)} return pushEnabled; })()`, { user, pushOverride });
@@ -117,7 +118,7 @@ test('마이페이지: 미설정 알림값과 부모에서 바뀐 설정을 안�
 });
 
 test('전역 알람: 다른 사용자와 알림 비활성화 상태에서는 이전 알람이 표시되지 않음', () => {
-  const text = source('src/App.jsx');
+  const text = source('src/App.tsx');
   const start = text.indexOf('  const globalAlertItem = ');
   const end = text.indexOf(';', start) + 1;
   const originalSession = {};
@@ -130,8 +131,8 @@ test('전역 알람: 다른 사용자와 알림 비활성화 상태에서는 이
 });
 
 test('식사 시간 폼: 열릴 때 평일/주말 값과 빈 시간의 기본값을 준비', async () => {
-  const { formatTime24 } = await import(pathToFileURL(sourcePath('src/utils/dateTime.js')));
-  const text = source('src/features/main/components/MealTimeSettingModal.jsx');
+  const { formatTime24 } = await import(pathToFileURL(sourcePath('src/utils/dateTime.ts')));
+  const text = source('src/features/main/components/MealTimeSettingModal.tsx');
   const prefix = text.slice(text.indexOf('const FALLBACK_DEFAULT_WEEKDAY'), text.indexOf('export default function'));
   const start = text.indexOf('function MealTimeForm(');
   const end = text.indexOf('  const currentTimes = ', start);
@@ -148,7 +149,7 @@ test('식사 시간 폼: 열릴 때 평일/주말 값과 빈 시간의 기본값
 });
 
 test('약품 검색: 검색어를 비운 뒤 늦게 도착한 응답이 결과를 다시 열지 않음', async () => {
-  const text = source('src/hooks/useMedicationSearch.js').replace(/^import .*;\n/gm, '').replace('export function useMedicationSearch', 'function useMedicationSearch');
+  const text = source('src/hooks/useMedicationSearch.ts').replace(/^import .*;\n/gm, '').replace('export function useMedicationSearch', 'function useMedicationSearch');
   const slots = [];
   const effects = [];
   const timers = [];
@@ -194,7 +195,7 @@ test('약품 검색: 검색어를 비운 뒤 늦게 도착한 응답이 결과�
 });
 
 test('식사 시간 저장: 실패하면 입력을 보존하고 잠금을 해제하며 성공한 뒤 닫음', async () => {
-  const text = source('src/features/main/components/MealTimeSettingModal.jsx');
+  const text = source('src/features/main/components/MealTimeSettingModal.tsx');
   const start = text.indexOf('  const handleSubmit = ');
   const end = text.indexOf('\n  };', start) + '\n  };'.length;
   const pending = deferred();

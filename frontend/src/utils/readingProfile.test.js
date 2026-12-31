@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { deriveReadingProfile } from './readingProfile.js'
+import { deriveReadingProfile } from './readingProfile.ts'
 
 const today = new Date(2026, 9, 6, 12)
 

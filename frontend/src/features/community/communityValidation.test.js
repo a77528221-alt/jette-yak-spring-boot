@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { POST_FIELD_LIMITS, validatePost, validateAttachments } from './communityValidation.js'
+import { POST_FIELD_LIMITS, validatePost, validateAttachments } from './communityValidation.ts'
 
 const validPost = { category: 'EXPERIENCE', title: '복용 경험', content: '먹은 경험을 나눕니다.' }
 const file = (name = '안내.pdf', size = 1, type = 'application/pdf') => ({ name, size, type })

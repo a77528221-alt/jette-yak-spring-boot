@@ -1,13 +1,13 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { pathToFileURL } = require('node:url')
+const { readSource } = require('./strip-types.cjs')
 const root = path.resolve(__dirname, '../../frontend')
 
 function callback(file, name, scope) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
+  const source = readSource(path.join(root, file))
   const declaration = new RegExp(`^( *)const ${name} = useCallback\\(`, 'm').exec(source)
   assert.ok(declaration)
   const start = declaration.index + declaration[0].length
@@ -18,7 +18,7 @@ function callback(file, name, scope) {
 
 // 실제 등록 이벤트 함수에 가짜 API·화면 상태를 주입. 실사용자 데이터에는 접근하지 않음.
 function handler(file, name, scope) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
+  const source = readSource(path.join(root, file))
   const declaration = new RegExp(`^( +)const ${name} = `, 'm').exec(source)
   const start = declaration?.index ?? -1
   const endToken = `\n${declaration?.[1]}};`
@@ -48,8 +48,8 @@ function fixture(overrides = {}) {
 }
 
 const actions = [
-  ['상비약', 'src/features/medication/components/CabinetTab.jsx', 'handleAddCabinetMed', { medicationId: '123', itemName: '검사용 상비약' }, 'CABINET'],
-  ['영양제', 'src/features/medication/components/SupplementTab.jsx', 'handleAddCustomSupplement', undefined, 'ROUTINE'],
+  ['상비약', 'src/features/medication/components/CabinetTab.tsx', 'handleAddCabinetMed', { medicationId: '123', itemName: '검사용 상비약' }, 'CABINET'],
+  ['영양제', 'src/features/medication/components/SupplementTab.tsx', 'handleAddCustomSupplement', undefined, 'ROUTINE'],
 ]
 for (const [label, file, name, argument, type] of actions) {
   test(`${label}: 표시 이름 대신 대상자 번호만 전송하고 저장 뒤 목록 갱신`, async () => {
@@ -128,7 +128,7 @@ for (const [status, data, message] of [
   [200, null, /등록을 확인하지 못/],
 ]) {
   test(`등록 API: ${status} 응답과 잘못된 JSON에서 성공 안내를 차단`, async () => {
-    const { addEverydayMed } = await import(pathToFileURL(path.join(root, 'src/features/medication/medicationApi.js')))
+    const { addEverydayMed } = await import(pathToFileURL(path.join(root, 'src/features/medication/medicationApi.ts')))
     const originalFetch = global.fetch
     global.fetch = async () => ({ status, ok: status < 400, json: async () => { if (data === null) throw new SyntaxError('HTML response'); return data } })
     try { await assert.rejects(addEverydayMed({ userId: 7, type: 'ROUTINE', name: '비타민C' }), message) }
@@ -137,7 +137,7 @@ for (const [status, data, message] of [
 }
 
 test('등록 API: 서버의 등록 성공 응답을 반환', async () => {
-  const { addEverydayMed } = await import(pathToFileURL(path.join(root, 'src/features/medication/medicationApi.js')))
+  const { addEverydayMed } = await import(pathToFileURL(path.join(root, 'src/features/medication/medicationApi.ts')))
   const originalFetch = global.fetch
   const body = { userId: 7, type: 'CABINET', medicationId: '123' }
   global.fetch = async (url, request) => {
@@ -154,10 +154,10 @@ for (const [label, name, requestName, apiName, setterName] of [
   ['상비약·영양제', 'fetchEverydayMedsList', 'everydayRequests', 'fetchEverydayMeds', 'setEverydayMeds'],
 ]) {
   test(`${label}: 늦은 이전 응답과 화면 종료 뒤 응답이 현재 목록을 덮지 않음`, async () => {
-    const { createLatestRequest } = await import(pathToFileURL(path.join(root, 'src/utils/latestRequest.js')))
+    const { createLatestRequest } = await import(pathToFileURL(path.join(root, 'src/utils/latestRequest.ts')))
     const requests = [], updates = []
     const gate = createLatestRequest()
-    const load = callback('src/features/medication/MedicationRegisterPage.jsx', name, {
+    const load = callback('src/features/medication/MedicationRegisterPage.tsx', name, {
       effectiveUserId: 7, [requestName]: gate,
       [apiName]: async userId => {
         assert.equal(userId, 7)

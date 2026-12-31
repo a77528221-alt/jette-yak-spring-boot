@@ -104,13 +104,13 @@ GET 화면 이동의 **네트워크 실패**에만 공용 안내로 대체한다
 |---|---|
 | `frontend/public/manifest.webmanifest` | 설치 이름·시작 주소·아이콘·표시 방식 |
 | `tools/generate_pwa_icons.py` | 기존 로고에서 아이콘 재생성, Python/Pillow 필요 |
-| `frontend/build/pwaPlugin.js` | 빌드 시 서비스 워커 생성·버전·캐시 허용 목록 |
+| `frontend/build/pwaPlugin.ts` | 빌드 시 서비스 워커 생성·버전·캐시 허용 목록 |
 | `frontend/public/offline.html` | 개인 정보 없는 공용 연결 안내 |
-| `frontend/src/features/pwa/pwaController.js` | 설치 이벤트·등록·업데이트 상태 |
-| `frontend/src/features/pwa/PwaControls.jsx` | 설치 버튼·공용 안내 모달·연결 및 업데이트 안내 |
-| `frontend/src/features/pwa/foregroundNotifications.js` | 모바일을 고려한 열린 앱의 알림 표시 |
-| `frontend/src/main.jsx` | 렌더링 전 설치 이벤트 연결·전역 UI 배치 |
-| `frontend/vite.config.js` | PWA 빌드 플러그인·개발/preview API proxy |
+| `frontend/src/features/pwa/pwaController.ts` | 설치 이벤트·등록·업데이트 상태 |
+| `frontend/src/features/pwa/PwaControls.tsx` | 설치 버튼·공용 안내 모달·연결 및 업데이트 안내 |
+| `frontend/src/features/pwa/foregroundNotifications.ts` | 모바일을 고려한 열린 앱의 알림 표시 |
+| `frontend/src/main.tsx` | 렌더링 전 설치 이벤트 연결·전역 UI 배치 |
+| `frontend/vite.config.ts` | PWA 빌드 플러그인·개발/preview API proxy |
 
 ## 2026-10-07 초기 PWA 검증 결과
 

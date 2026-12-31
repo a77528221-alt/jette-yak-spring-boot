@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createPushClient, decodeApplicationServerKey, getPushEnvironment, retainPushConfirmation, normalizePushError, PushClientError } from './pushClient.js';
+import { createPushClient, decodeApplicationServerKey, getPushEnvironment, retainPushConfirmation, normalizePushError, PushClientError } from './pushClient.ts';
 
 const origin = 'https://jette-yak.example';
 const publicKey = btoa(String.fromCharCode(4, ...Array(64).fill(1))).replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_');

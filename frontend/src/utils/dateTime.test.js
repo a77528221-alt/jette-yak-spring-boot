@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatDateTime24, formatTime24 } from './dateTime.js'
+import { formatDateTime24, formatTime24 } from './dateTime.ts'
 
 test('자정·정오·오후·하루 마지막 시각을 24시간제로 구분', () => {
   for (const time of ['00:00', '01:05', '12:00', '13:05', '23:59']) {

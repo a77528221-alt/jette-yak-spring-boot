@@ -1,14 +1,14 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { pathToFileURL } = require('node:url')
+const { readSource } = require('./strip-types.cjs')
 const root = path.resolve(__dirname, '../../frontend')
 
 // 실제 컴포넌트의 이벤트 함수를 실행하되 요청·상태·다이얼로그·이벤트는 가짜로 연결.
 function handler(file, name, scope) {
-  const source = fs.readFileSync(path.join(root, file), 'utf8')
+  const source = readSource(path.join(root, file))
   const declaration = new RegExp(`^( +)const ${name} = `, 'm').exec(source)
   const start = declaration?.index ?? -1
   const endToken = `\n${declaration?.[1]}};`
@@ -40,15 +40,15 @@ function fixture(overrides = {}) {
 }
 
 const actions = [
-  ['캘린더 개별', 'src/calendarpage/CalendarPage.jsx', 'toggleTaken', { scheduleId: 1, takenAt: null }],
-  ['캘린더 봉지', 'src/calendarpage/CalendarPage.jsx', 'togglePouchTaken', { items: [{ scheduleId: 1, takenAt: null }, { scheduleId: 2, takenAt: null }] }],
-  ['가족 개별', 'src/features/family/FamilyPage.jsx', 'toggleTaken', { scheduleId: 1, takenAt: null }],
-  ['메인 개별', 'src/features/main/hooks/useMainPageData.js', 'toggleRoutine', 1],
-  ['메인 봉지', 'src/features/main/hooks/useMainPageData.js', 'togglePouch', { items: [{ id: 1, scheduleId: 1, taken: false }] }],
+  ['캘린더 개별', 'src/calendarpage/CalendarPage.tsx', 'toggleTaken', { scheduleId: 1, takenAt: null }],
+  ['캘린더 봉지', 'src/calendarpage/CalendarPage.tsx', 'togglePouchTaken', { items: [{ scheduleId: 1, takenAt: null }, { scheduleId: 2, takenAt: null }] }],
+  ['가족 개별', 'src/features/family/FamilyPage.tsx', 'toggleTaken', { scheduleId: 1, takenAt: null }],
+  ['메인 개별', 'src/features/main/hooks/useMainPageData.ts', 'toggleRoutine', 1],
+  ['메인 봉지', 'src/features/main/hooks/useMainPageData.ts', 'togglePouch', { items: [{ id: 1, scheduleId: 1, taken: false }] }],
 ]
 for (const [label, file, name, argument] of actions) {
   test(`${label}: HTTP 실패 때 기존 복용 표시를 보존하고 다이얼로그만 표시`, async () => {
-    const { saveIntakeStatus } = await import(pathToFileURL(path.join(root, 'src/utils/intakeApi.js')))
+    const { saveIntakeStatus } = await import(pathToFileURL(path.join(root, 'src/utils/intakeApi.ts')))
     const context = fixture({ saveIntakeStatus: values => saveIntakeStatus({ ...values, fetchImpl: async () => ({ ok: false, json: async () => ({ message: '저장 실패' }) }) }) })
     const before = JSON.stringify(context.state.rows)
     await handler(file, name, context.scope)(argument)
@@ -77,13 +77,13 @@ for (const [label, file, name, argument] of actions) {
 
 test('전역 알람: 실패하면 모달을 유지하고 로딩을 해제하며 성공하면 원래 복약 날짜로 갱신', async () => {
   const context = fixture({ saveIntakeStatus: async () => { throw new Error('저장 실패') } })
-  await handler('src/App.jsx', 'handleConfirmTakeFromGlobalAlert', context.scope)()
+  await handler('src/App.tsx', 'handleConfirmTakeFromGlobalAlert', context.scope)()
   assert.ok(context.state.globalAlertItem)
   assert.equal(context.state.error, '저장 실패')
   assert.equal(context.state.saving, false)
   assert.equal(context.events.length, 0)
   context.scope.saveIntakeStatus = async values => assert.equal(values.date, '2026-10-06')
-  await handler('src/App.jsx', 'handleConfirmTakeFromGlobalAlert', context.scope)()
+  await handler('src/App.tsx', 'handleConfirmTakeFromGlobalAlert', context.scope)()
   assert.equal(context.state.globalAlertItem, null)
   assert.equal(context.events[0].detail.date, '2026-10-06')
   assert.equal(context.state.saving, false)
@@ -91,7 +91,7 @@ test('전역 알람: 실패하면 모달을 유지하고 로딩을 해제하며 
 
 test('알림 전체 읽음 실패: 읽지 않음 상태를 보존하고 오류 다이얼로그', async () => {
   const context = fixture({ fetch: async () => ({ ok: false }) })
-  await handler('src/components/layout/Navbar.jsx', 'markAllAsRead', context.scope)()
+  await handler('src/components/layout/Navbar.tsx', 'markAllAsRead', context.scope)()
   assert.equal(context.state.notifications[0].read, false)
   assert.ok(context.state.dialog.text.includes('저장하지 못했습니다'))
   assert.equal(context.scope.readLock.current, false)
@@ -99,16 +99,16 @@ test('알림 전체 읽음 실패: 읽지 않음 상태를 보존하고 오류 �
 
 test('알림 개별 읽음 성공: DB 저장 뒤 읽음 표시·모달 표시·재조회 보호', async () => {
   const context = fixture({ fetch: async () => ({ ok: true }) })
-  await handler('src/components/layout/Navbar.jsx', 'markAsRead', context.scope)(context.state.notifications[0])
+  await handler('src/components/layout/Navbar.tsx', 'markAsRead', context.scope)(context.state.notifications[0])
   assert.equal(context.state.notifications[0].read, true)
   assert.equal(context.state.dialog.id, 'saved-1')
   assert.ok(context.scope.confirmedRead.current.has('saved-1'))
 })
 
 test('실시간 복약 알림: 날짜가 없는 이벤트도 오늘 날짜로 표시하고 중복 알림은 추가하지 않음', async () => {
-  const { localNotificationDate, parseDateToMs } = await import(pathToFileURL(path.join(root, 'src/utils/notificationTime.js')))
+  const { localNotificationDate, parseDateToMs } = await import(pathToFileURL(path.join(root, 'src/utils/notificationTime.ts')))
   const context = fixture({ localNotificationDate, parseDateToMs, setNotificationNow() {} })
-  const receive = handler('src/components/layout/Navbar.jsx', 'handleNewDoseAlarm', context.scope)
+  const receive = handler('src/components/layout/Navbar.tsx', 'handleNewDoseAlarm', context.scope)
   const event = { detail: { name: '확인용 약', time: '13:00', isPreAlarm: false } }
   receive(event)
   receive(event)
@@ -121,9 +121,9 @@ test('실시간 복약 알림: 날짜가 없는 이벤트도 오늘 날짜로 �
 })
 
 test('실시간 복약 알림: 전달된 복약 날짜와 30분 전 구분을 그대로 유지', async () => {
-  const { localNotificationDate, parseDateToMs } = await import(pathToFileURL(path.join(root, 'src/utils/notificationTime.js')))
+  const { localNotificationDate, parseDateToMs } = await import(pathToFileURL(path.join(root, 'src/utils/notificationTime.ts')))
   const context = fixture({ localNotificationDate, parseDateToMs, setNotificationNow() {} })
-  handler('src/components/layout/Navbar.jsx', 'handleNewDoseAlarm', context.scope)({ detail: {
+  handler('src/components/layout/Navbar.tsx', 'handleNewDoseAlarm', context.scope)({ detail: {
     date: '2026-10-08', name: '확인용 약', time: '00:10', isPreAlarm: true,
   } })
   assert.equal(context.state.notifications[0].id, 'realtime-dose-pre-2026-10-08-00:10')
@@ -139,7 +139,7 @@ test('닉네임 저장 네트워크 실패: 입력 모달을 유지하고 저장
     setProfileMessage: value => { context.state.error = value }, updateProfile: async () => { throw new Error('network') },
   })
   context.state.modalOpen = true
-  await handler('src/features/mypage/MyPage.jsx', 'handleNicknameSave', context.scope)({ preventDefault() {} })
+  await handler('src/features/mypage/MyPage.tsx', 'handleNicknameSave', context.scope)({ preventDefault() {} })
   assert.equal(context.state.modalOpen, true)
   assert.equal(context.state.saving, false)
   assert.ok(context.state.error.includes('다시 시도'))
@@ -147,7 +147,7 @@ test('닉네임 저장 네트워크 실패: 입력 모달을 유지하고 저장
 })
 
 test('가족 리포트: 실제 목록 경로와 객체 응답을 사용하고 가족별 처방을 모두 취합', async () => {
-  const { buildFamilyMedicationReport } = await import(pathToFileURL(path.join(root, 'src/features/family/familyReport.js')))
+  const { buildFamilyMedicationReport } = await import(pathToFileURL(path.join(root, 'src/features/family/familyReport.ts')))
   const urls = []
   const context = fixture()
   Object.assign(context.scope, {
@@ -158,7 +158,7 @@ test('가족 리포트: 실제 목록 경로와 객체 응답을 사용하고 �
     fetch: async url => { urls.push(url); const userId = new URL(url, 'http://localhost').searchParams.get('userId'); return { ok: true, json: async () => ({ prescriptions: [{ userId, prescriptionId: userId, hospitalName: '의료기관 ' + userId, dispensedDate: '2026-10-01', totalDays: 10 }] }) } },
     buildFamilyMedicationReport, getSlotFromTime: () => ({ slotLabel: '아침' }), getRoleLabel: () => '',
   })
-  await handler('src/features/family/FamilyPage.jsx', 'handleOpenReportModal', context.scope)()
+  await handler('src/features/family/FamilyPage.tsx', 'handleOpenReportModal', context.scope)()
   assert.equal(urls.length, 2)
   assert.ok(urls.every(url => url.startsWith('/api/prescriptions/list?')))
   assert.equal(context.state.report.prescriptions.length, 2)
@@ -174,7 +174,7 @@ test('자정 전 30분 알림은 다음 날 일정을 읽고 다음 날 날짜�
     getFormattedDate: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
     fetch: async url => { urls.push(url); return { ok: true, json: async () => [{ scheduleId: 1, name: url.includes('2026-10-08') ? '내일 약' : '오늘 약', time: '00:15', takenAt: null, alarmEnabled: true }] } },
   })
-  await handler('src/App.jsx', 'triggerCheck', context.scope)()
+  await handler('src/App.tsx', 'triggerCheck', context.scope)()
   assert.equal(urls.length, 2)
   assert.ok(urls[1].includes('date=2026-10-08'))
   assert.equal(context.events[0].detail.name, '내일 약')
@@ -189,7 +189,7 @@ test('같은 시각의 정시 알림을 다음 날에도 다시 표시', async (
     getFormattedDate: date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
     fetch: async () => ({ ok: true, json: async () => [{ scheduleId: 1, name: '매일 약', time: '08:00', takenAt: null, alarmEnabled: true }] }),
   })
-  const check = handler('src/App.jsx', 'triggerCheck', context.scope)
+  const check = handler('src/App.tsx', 'triggerCheck', context.scope)
   await check()
   clock = '2026-10-08T08:00:00'
   await check()

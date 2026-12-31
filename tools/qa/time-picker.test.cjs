@@ -9,12 +9,13 @@ const root = path.resolve(__dirname, '../../frontend');
 const stage = process.env.JETTE_QA_STAGE;
 const sourcePath = file => stage && fs.existsSync(path.join(stage, file)) ? path.join(stage, file) : path.join(root, file);
 const { parse } = require(require.resolve('@babel/parser', { paths: [root] }));
+const { readSource } = require('./strip-types.cjs');
 const functionCache = new Map();
 
 // 실제 JSX 함수만 추출해 상태·요청을 연결합니다. 컴포넌트 로직을 복제하지 않습니다.
 function functionSource(file, name) {
   if (!functionCache.has(file)) {
-    const source = fs.readFileSync(sourcePath(file), 'utf8');
+    const source = readSource(sourcePath(file));
     const ast = parse(source, { sourceType: 'module', plugins: ['jsx'] });
     const functions = new Map();
     const visit = node => {
@@ -37,12 +38,12 @@ function functionSource(file, name) {
 }
 
 const pages = [
-  { label: '캘린더', file: 'src/calendarpage/CalendarPage.jsx', open: 'openAlarmModal', save: 'saveAlarmSetting' },
-  { label: '가족', file: 'src/features/family/FamilyPage.jsx', open: 'handleOpenAlarmModal', save: 'handleSaveAlarm' },
+  { label: '캘린더', file: 'src/calendarpage/CalendarPage.tsx', open: 'openAlarmModal', save: 'saveAlarmSetting' },
+  { label: '가족', file: 'src/features/family/FamilyPage.tsx', open: 'handleOpenAlarmModal', save: 'handleSaveAlarm' },
 ];
 
 test('공용 날짜 선택기: 모바일은 모달 배치, 데스크톱은 화면 경계에 맞춘 팝오버 위치 유지', () => {
-  const position = vm.runInNewContext(`(${functionSource('src/components/ui/DatePicker.jsx', 'pickerPosition')})`);
+  const position = vm.runInNewContext(`(${functionSource('src/components/ui/DatePicker.tsx', 'pickerPosition')})`);
   const rect = { top: 500, bottom: 540, left: 900, width: 240 };
   const mobile = position(rect, { innerWidth: 390, innerHeight: 844, scrollX: 0, scrollY: 0 });
   assert.deepEqual(JSON.parse(JSON.stringify(mobile)), { isMobile: true, top: 0, left: 0, width: 320 });
@@ -51,7 +52,7 @@ test('공용 날짜 선택기: 모바일은 모달 배치, 데스크톱은 화�
 });
 
 async function fixture(page) {
-  const { formatTime24 } = await import(pathToFileURL(sourcePath('src/utils/dateTime.js')));
+  const { formatTime24 } = await import(pathToFileURL(sourcePath('src/utils/dateTime.ts')));
   const state = { hour: '08', minute: '00', newHour: '09', newMinute: '00', isAutoTimeApplied: false, schedules: [{ scheduleId: 3, time: '08:00' }] };
   const requests = [];
   const dailyLoads = [];

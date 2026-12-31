@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { collectMedicationWarnings, warningSignature } from './medicationWarnings.js'
+import { collectMedicationWarnings, warningSignature } from './medicationWarnings.ts'
 
 test('주의기록 없는 약은 제외하고, 원문과 연령·임신 기록은 모두 보존', () => {
   const records = [{ tabooType: 1, tabooEffect: '원문' }, { tabooType: 3, ageBase: '12세 미만' }]

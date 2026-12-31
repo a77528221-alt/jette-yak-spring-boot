@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import pwaPlugin from './pwaPlugin.js'
+import pwaPlugin from './pwaPlugin.ts'
 
 const ORIGIN = 'https://jette-yak.test'
 const RESOURCE_PATHS = [

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildFamilyMedicationReport } from './familyReport.js'
+import { buildFamilyMedicationReport } from './familyReport.ts'
 
 const build = values => buildFamilyMedicationReport({ targetDate: '2026-10-07', prescriptions: [], slotFromTime: () => ({ slotLabel: '아침' }), ...values })
 

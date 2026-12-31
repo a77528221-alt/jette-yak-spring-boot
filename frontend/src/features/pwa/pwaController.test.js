@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { createPwaController } from './pwaController.js'
+import { createPwaController } from './pwaController.ts'
 
 class FakeTarget {
   events = new Map()
