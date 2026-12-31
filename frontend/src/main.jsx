@@ -6,12 +6,14 @@ import { BrowserRouter } from 'react-router-dom'
 import { DialogProvider } from './contexts/DialogProvider'
 import PwaControls from './features/pwa/PwaControls.jsx'
 import { initializePwa } from './features/pwa/pwaController.js'
+import { withCsrf } from './utils/csrf.js'
 
 // 설치 요청을 놓치지 않도록 렌더링 전에 연결; 서비스 워커는 빌드 환경에서만 등록
 initializePwa()
 
 // 전역 401(인증 만료/미로그인) 감지 및 로그인 페이지 자동 안내 인터셉터
-const originalFetch = window.fetch;
+// 저장·수정·삭제 요청에는 서버가 확인하는 CSRF 값도 함께 전송
+const originalFetch = withCsrf(window.fetch.bind(window), () => document.cookie);
 window.fetch = async (...args) => {
   const response = await originalFetch(...args);
 

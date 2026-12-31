@@ -10,7 +10,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.UUID;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -60,17 +59,10 @@ public class MedicationRegistrationDatabaseCheck {
     }
 
     private static HttpServletRequest request(long userId) {
-        HttpSession session = (HttpSession) Proxy.newProxyInstance(HttpSession.class.getClassLoader(),
-                new Class<?>[] {HttpSession.class}, (proxy, method, args) -> {
-                    if (!"getAttribute".equals(method.getName())) throw new AssertionError("Unexpected session operation");
-                    if ("userId".equals(args[0])) return userId;
-                    if ("authenticated".equals(args[0])) return true;
-                    return null;
-                });
         return (HttpServletRequest) Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),
                 new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> {
-                    if (!"getSession".equals(method.getName())) throw new AssertionError("Unexpected request operation");
-                    return session;
+                    if (!"getUserPrincipal".equals(method.getName())) throw new AssertionError("Unexpected request operation");
+                    return com.app.security.TestLogin.of(userId);
                 });
     }
 

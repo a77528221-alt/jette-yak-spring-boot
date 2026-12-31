@@ -1,6 +1,6 @@
-# Spring Boot · PostgreSQL · JPA 전환 정리
+# Spring Boot · PostgreSQL · JPA · Spring Security 전환 정리
 
-4인 팀 프로젝트 제때약의 백엔드를 개인이 Spring Boot, PostgreSQL, JPA(캘린더)로 전환한 버전입니다.
+4인 팀 프로젝트 제때약의 백엔드를 개인이 Spring Boot, PostgreSQL, JPA(캘린더), Spring Security로 전환한 버전입니다.
 
 ## 실행
 
@@ -69,3 +69,22 @@ PostgreSQL은 트랜잭션 안에서 SQL 하나가 실패하면 나머지도 모
 - 약 정보 동기화는 저장점(`NESTED`)이 필요한데 JPA 트랜잭션이 지원하지 않아 `jdbcTransactionManager`를 따로 씁니다.
 - 테이블은 `schema.sql`로 만듭니다. JPA는 서버를 켤 때 테이블과 엔티티가 맞는지만 검사하므로, DB가 꺼져 있거나 테이블이 없으면 서버가 켜지지 않습니다.
 - 달라진 점: `99:99`나 빈칸 같은 잘못된 시간은 저장하지 않고 400 오류로 알려 줍니다.
+
+## 로그인·권한을 Spring Security로
+
+코드는 `com.app.security`에 있습니다.
+
+| 전 | 후 |
+|---|---|
+| 컨트롤러마다 세션에서 로그인 여부 확인 | `SecurityConfig` 한곳에서 주소별로 확인 |
+| 컨트롤러마다 관리자인지 확인 | `hasRole("ADMIN")` |
+| 세션에 `userId`, `isAdmin`을 직접 저장 | `LoginUser`를 Spring Security가 보관 |
+| 비밀번호 SHA-256 | BCrypt |
+| CSRF 방어는 푸시 알림에만 있음 | 모든 저장·수정·삭제 요청에 적용 |
+
+- 따로 허용하지 않은 주소는 모두 로그인이 필요합니다. 새 API를 만들고 권한 설정을 잊어도 공개되지 않습니다.
+- 같은 가족인지, 보호자인지는 DB를 봐야 해서 `UserAccess`가 계속 확인합니다.
+- 예전 SHA-256 비밀번호도 로그인할 수 있고, 로그인에 성공하면 BCrypt로 바꿔 저장합니다.
+- 화면은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 보냅니다. (`frontend/src/utils/csrf.js`) Postman 같은 도구로 저장 요청을 보낼 때도 필요하며, 쿠키는 `GET /api/auth/csrf`로 받습니다.
+- 달라진 점: 로그인하지 않은 요청은 모두 401입니다. 전에는 커뮤니티와 관리자 API가 403이었습니다. 새 비밀번호는 72바이트(영문 72자, 한글 24자)까지입니다.
+- 전에 만든 DB를 계속 쓴다면 비밀번호 칸을 먼저 늘려야 합니다. `ALTER TABLE users ALTER COLUMN password_hash TYPE VARCHAR(100);`

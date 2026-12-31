@@ -5,8 +5,8 @@
 package com.app.community.notification;
 
 import java.util.Map;
+import com.app.security.LoginUser;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,5 +20,5 @@ public class NotificationController {
     @PatchMapping("/read-all") public Map<String,Object> readAll(HttpServletRequest request){service.markAllRead(userId(request));return Map.of("success",true);}
     @ExceptionHandler(SecurityException.class) public ResponseEntity<?> unauthorized(SecurityException e){return ResponseEntity.status(401).body(Map.of("message",e.getMessage()));}
     @ExceptionHandler(IllegalArgumentException.class) public ResponseEntity<?> bad(IllegalArgumentException e){return ResponseEntity.badRequest().body(Map.of("message",e.getMessage()));}
-    private static long userId(HttpServletRequest request){HttpSession session=request.getSession(false);Object value=session==null?null:session.getAttribute("userId");if(!(value instanceof Number))throw new SecurityException("로그인이 필요합니다.");return ((Number)value).longValue();}
+    private static long userId(HttpServletRequest request){Long id=LoginUser.idFrom(request);if(id==null)throw new SecurityException("로그인이 필요합니다.");return id;}
 }

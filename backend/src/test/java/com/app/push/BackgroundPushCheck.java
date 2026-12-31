@@ -108,10 +108,10 @@ public class BackgroundPushCheck {
     private static class Request {
         final Map<String,Object> attributes = new HashMap<>();
         final Map<String,String> headers = new HashMap<>();
+        boolean loggedIn = true;
         final HttpSession session;
         final HttpServletRequest request;
         Request(long userId) {
-            attributes.put("userId", userId); attributes.put("authenticated", true);
             session = (HttpSession) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{HttpSession.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "getAttribute" -> attributes.get(args[0]);
                 case "setAttribute" -> { attributes.put((String) args[0], args[1]); yield null; }
@@ -121,6 +121,7 @@ public class BackgroundPushCheck {
             });
             request = (HttpServletRequest) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[]{HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
                 case "getSession" -> session;
+                case "getUserPrincipal" -> com.app.security.TestLogin.of(userId, loggedIn);
                 case "getHeader" -> headers.get(args[0]);
                 default -> null;
             });
@@ -224,7 +225,7 @@ public class BackgroundPushCheck {
         request.headers.put("Sec-Fetch-Site", "same-site"); status(403, () -> controller.config(request.request), "다른 서브도메인의 토큰 읽기 차단");
         request.headers.clear(); request.headers.put("Origin", "https://attacker.test");
         status(403, () -> controller.config(request.request), "Fetch Metadata 없는 교차 Origin 읽기 차단");
-        Request anonymous = new Request(11); anonymous.attributes.remove("authenticated");
+        Request anonymous = new Request(11); anonymous.loggedIn = false;
         status(401, () -> controller.config(anonymous.request), "로그인 없이 공개키와 세션 토큰 조회 금지");
     }
     private static void scheduler() throws Exception {

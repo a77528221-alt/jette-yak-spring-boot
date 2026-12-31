@@ -41,8 +41,12 @@ Check-Get 'anonymous admin denied' '/api/community/admin/reports' @(401,403) $nu
 if ($WithDemo) {
     # 테스트 전용 세션. 브라우저 세션이나 일반 로그인 쿠키를 재사용하지 않음
     $session = New-Object Microsoft.PowerShell.Commands.WebRequestSession
+    $csrf = @{}
     try {
-        $login = Invoke-WebRequest -Uri ($BaseUrl + '/api/auth/demo') -Method Post -WebSession $session -SkipHttpErrorCheck -TimeoutSec 20
+        # 로그인·로그아웃 요청에 필요한 CSRF 값 받기
+        Invoke-WebRequest -Uri ($BaseUrl + '/api/auth/csrf') -WebSession $session -TimeoutSec 20 | Out-Null
+        $csrf['X-XSRF-TOKEN'] = $session.Cookies.GetCookies([uri]$BaseUrl)['XSRF-TOKEN'].Value
+        $login = Invoke-WebRequest -Uri ($BaseUrl + '/api/auth/demo') -Method Post -Headers $csrf -WebSession $session -SkipHttpErrorCheck -TimeoutSec 20
         if ([int]$login.StatusCode -ne 200) { throw 'Demo login unavailable' }
         Check-Get 'signed-in calendar' '/api/calendar?date=2026-10-07' @(200) $session
         Check-Get 'signed-in prescriptions' '/api/prescriptions/list' @(200) $session
@@ -68,7 +72,7 @@ if ($WithDemo) {
     } catch {
         $results.Add([pscustomobject]@{ Check = 'demo session setup'; Status = 0; Expected = '200'; Passed = $false; ErrorType = $_.Exception.GetType().Name })
     } finally {
-        Invoke-WebRequest -Uri ($BaseUrl + '/api/auth/logout') -Method Post -WebSession $session -SkipHttpErrorCheck -TimeoutSec 20 | Out-Null
+        Invoke-WebRequest -Uri ($BaseUrl + '/api/auth/logout') -Method Post -Headers $csrf -WebSession $session -SkipHttpErrorCheck -TimeoutSec 20 | Out-Null
     }
 }
 $results | Format-Table -AutoSize

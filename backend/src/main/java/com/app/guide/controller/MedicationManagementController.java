@@ -33,17 +33,9 @@ public class MedicationManagementController {
         this.service = service;
     }
 
-    /**
-     * 사용자 소유 자료는 쿼리 파라미터가 아니라 로그인 세션으로만 식별한다.
-     * Number로 받으면 세션 구현체가 Long 이외의 숫자 타입을 사용해도 안전하게 처리할 수 있다.
-     */
+    /** 사용자 소유 자료는 쿼리 파라미터가 아니라 로그인 정보로만 식별한다. */
     private Long authenticatedUser(HttpServletRequest request) {
-        var session = request.getSession(false);
-        Object value = session == null ? null : session.getAttribute("userId");
-        if (!(value instanceof Number)) return null;
-
-        long userId = ((Number) value).longValue();
-        return userId > 0 ? userId : null;
+        return com.app.security.LoginUser.idFrom(request);
     }
 
     private ResponseEntity<?> call(Supplier<Object> action) {

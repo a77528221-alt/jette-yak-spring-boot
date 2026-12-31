@@ -48,8 +48,6 @@ public class UserAccessCheck {
     }
     static HttpServletRequest request(Object id, boolean authenticated) {
         Map<String,Object> attributes = new HashMap<>();
-        if (id != null) attributes.put("userId", id);
-        attributes.put("authenticated", authenticated);
         HttpSession session = proxy(HttpSession.class,(p,m,a)-> {
             if (m.getName().equals("getAttribute")) return attributes.get(a[0]);
             if (m.getName().equals("setAttribute")) { attributes.put((String)a[0],a[1]); return null; }
@@ -61,6 +59,7 @@ public class UserAccessCheck {
                 if (a == null || a.length == 0 || Boolean.TRUE.equals(a[0])) sessionCreations++;
                 return session;
             }
+            if (m.getName().equals("getUserPrincipal")) return TestLogin.of(id,authenticated);
             throw new AssertionError("Unexpected request operation: " + m.getName());
         });
     }
@@ -254,13 +253,13 @@ public class UserAccessCheck {
             if(m.getName().equals("findByLoginId"))return null;
             throw new AssertionError("Missing demo must never fall back to another user");
         }));
-        check(auth.demoLogin(anonymous).getStatusCode().value()==404,"missing demo cannot log in as user 1");
+        check(auth.demoLogin(anonymous,null).getStatusCode().value()==404,"missing demo cannot log in as user 1");
         User adminDemo = new User();adminDemo.setUserId(99L);adminDemo.setLoginId("test12");adminDemo.setIsAdmin(1);
         field(auth,"userMapper",proxy(UserMapper.class,(p,m,a)-> {
             if(m.getName().equals("findByLoginId"))return adminDemo;
             throw new AssertionError("Unexpected demo database operation");
         }));
-        check(auth.demoLogin(anonymous).getStatusCode().value()==403,"administrator account cannot be used as public demo");
+        check(auth.demoLogin(anonymous,null).getStatusCode().value()==403,"administrator account cannot be used as public demo");
 
         User resetUser = users.get(1L);resetUser.setEmail("fixture@example.invalid");
         field(auth,"userMapper",proxy(UserMapper.class,(p,m,a)->switch(m.getName()) {
@@ -272,6 +271,7 @@ public class UserAccessCheck {
             @Override public boolean verifyCode(String email, String code) { return "fixture-code".equals(code); }
             @Override public void clearVerification(String email) { }
         });
+        field(auth,"passwordEncoder",new PasswordConfig().passwordEncoder());
         PasswordResetRequest reset = new PasswordResetRequest();reset.setUsername("fixture1");reset.setEmail(resetUser.getEmail());
         reset.setCode("fixture-code");reset.setNewPassword("fixture-password");
         HttpServletRequest browserA = request(null,false), browserB = request(null,false);

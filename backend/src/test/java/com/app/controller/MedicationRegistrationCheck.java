@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.server.ResponseStatusException;
 import com.app.dao.ScheduleDAO;
@@ -43,17 +42,9 @@ public class MedicationRegistrationCheck {
     }
 
     private static HttpServletRequest request(Long id) {
-        Map<String, Object> attributes = new HashMap<>();
-        if (id != null) attributes.put("userId", id);
-        attributes.put("authenticated", id != null);
-        HttpSession session = (HttpSession) Proxy.newProxyInstance(HttpSession.class.getClassLoader(),
-                new Class<?>[] {HttpSession.class}, (proxy, method, args) -> {
-                    if ("getAttribute".equals(method.getName())) return attributes.get(args[0]);
-                    throw new AssertionError("Unexpected session method: " + method.getName());
-                });
         return (HttpServletRequest) Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),
                 new Class<?>[] {HttpServletRequest.class}, (proxy, method, args) -> {
-                    if ("getSession".equals(method.getName())) return session;
+                    if ("getUserPrincipal".equals(method.getName())) return com.app.security.TestLogin.of(id);
                     throw new AssertionError("Unexpected request method: " + method.getName());
                 });
     }

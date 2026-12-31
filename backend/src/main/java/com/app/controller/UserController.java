@@ -41,6 +41,9 @@ public class UserController {
     private UserMapper userMapper;
 
     @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @Autowired
     private DataSource dataSource;
 
     @Autowired(required = false)
@@ -188,8 +191,12 @@ public class UserController {
                     .body(Map.of("success", false, "message", "새 비밀번호는 8자 이상이어야 합니다."));
         }
 
-        String currentHash = com.app.util.PasswordUtil.sha256(currentPassword);
-        if (!currentHash.equals(user.getPasswordHash())) {
+        if (!com.app.security.PasswordConfig.fits(newPassword)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("success", false, "message", com.app.security.PasswordConfig.TOO_LONG));
+        }
+
+        if (!passwordEncoder.matches(currentPassword, user.getPasswordHash())) {
             return ResponseEntity.badRequest()
                     .body(Map.of("success", false, "message", "현재 비밀번호가 일치하지 않습니다."));
         }
@@ -199,7 +206,7 @@ public class UserController {
                     .body(Map.of("success", false, "message", "새 비밀번호는 현재 비밀번호와 다르게 설정해 주세요."));
         }
 
-        String newHash = com.app.util.PasswordUtil.sha256(newPassword);
+        String newHash = passwordEncoder.encode(newPassword);
         userMapper.updatePasswordHash(user.getLoginId(), newHash);
 
         return ResponseEntity.ok(Map.of("success", true, "message", "비밀번호가 성공적으로 변경되었습니다."));

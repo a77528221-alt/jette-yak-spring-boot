@@ -1,6 +1,6 @@
 -- 연습용 데이터. 실제 사람이나 실제 약이 아니며, 복약 판단에 쓰면 안 된다.
 -- 여러 번 실행해도 같은 데이터가 두 번 들어가지 않는다.
--- 연습용 비밀번호는 모두 practice1234
+-- 연습용 비밀번호는 모두 practice1234. 예전 SHA-256 값이며, 처음 로그인하면 BCrypt로 바뀐다.
 
 INSERT INTO families (family_id, family_name) VALUES (1, '연습 가족') ON CONFLICT DO NOTHING;
 

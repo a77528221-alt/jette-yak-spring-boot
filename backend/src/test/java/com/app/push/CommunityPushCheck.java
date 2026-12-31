@@ -173,7 +173,7 @@ public class CommunityPushCheck {
         f.scheduler.tick(); check(f.sender.payloads.size() == 25, "남은 기기는 다음 실행에서 이어 처리");
     }
     private static void configReadiness() {
-        Map<String,Object> attributes = new HashMap<>(Map.of("userId", 41L, "authenticated", true));
+        Map<String,Object> attributes = new HashMap<>();
         HttpSession session = (HttpSession) Proxy.newProxyInstance(CommunityPushCheck.class.getClassLoader(), new Class<?>[]{HttpSession.class}, (proxy, method, args) -> switch (method.getName()) {
             case "getAttribute" -> attributes.get(args[0]);
             case "setAttribute" -> { attributes.put((String) args[0], args[1]); yield null; }
@@ -181,6 +181,7 @@ public class CommunityPushCheck {
         });
         HttpServletRequest request = (HttpServletRequest) Proxy.newProxyInstance(CommunityPushCheck.class.getClassLoader(), new Class<?>[]{HttpServletRequest.class}, (proxy, method, args) -> switch (method.getName()) {
             case "getSession" -> session;
+            case "getUserPrincipal" -> com.app.security.TestLogin.of(41L);
             case "getHeader" -> null;
             default -> null;
         });

@@ -15,8 +15,7 @@ import com.app.guide.controller.MedicationGuideController;
 public class RegisteredGuideCheck {
  static void check(boolean value,String name){if(!value)throw new AssertionError(name);System.out.println("PASS "+name);}
  static HttpServletRequest request(Object id){
-  var session=(HttpSession)Proxy.newProxyInstance(HttpSession.class.getClassLoader(),new Class[]{HttpSession.class},(p,m,a)->m.getName().equals("getAttribute")?id:null);
-  return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class[]{HttpServletRequest.class},(p,m,a)->m.getName().equals("getSession")?session:null);
+  return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class[]{HttpServletRequest.class},(p,m,a)->m.getName().equals("getUserPrincipal")?com.app.security.TestLogin.of(id):null);
  }
  public static void main(String[] args)throws Exception{
   Path base=Path.of(args[0]);var p=new Properties();try(var r=Files.newBufferedReader(base.resolve("src/main/resources/config/db.properties"))){p.load(r);}

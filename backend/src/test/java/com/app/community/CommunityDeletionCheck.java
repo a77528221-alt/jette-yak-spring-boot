@@ -18,7 +18,6 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.StringJoiner;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.datasource.unpooled.UnpooledDataSource;
 import org.apache.ibatis.mapping.BoundSql;
@@ -105,11 +104,7 @@ public class CommunityDeletionCheck {
     }
 
     private static HttpServletRequest request(Object userId,boolean authenticated) {
-        HttpSession session=(HttpSession)Proxy.newProxyInstance(HttpSession.class.getClassLoader(),new Class<?>[]{HttpSession.class},(proxy,method,args)->{
-            if(method.getName().equals("getAttribute"))return args[0].equals("userId")?userId:args[0].equals("authenticated")?authenticated:null;
-            return null;
-        });
-        return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class<?>[]{HttpServletRequest.class},(proxy,method,args)->method.getName().equals("getSession")?session:null);
+        return (HttpServletRequest)Proxy.newProxyInstance(HttpServletRequest.class.getClassLoader(),new Class<?>[]{HttpServletRequest.class},(proxy,method,args)->method.getName().equals("getUserPrincipal")?com.app.security.TestLogin.of(userId,authenticated):null);
     }
 
     private static void databaseChecks(Path backend,Configuration config) throws Exception {

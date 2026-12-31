@@ -11,7 +11,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.springframework.http.ResponseEntity;
@@ -42,12 +41,8 @@ public class FamilyRemovalCheck {
         Field field=FamilyController.class.getDeclaredField(name);field.setAccessible(true);field.set(target,value);
     }
     private static HttpServletRequest request() {
-        HttpSession session=proxy(HttpSession.class,(p,m,a)->{
-            if(m.getName().equals("getAttribute"))return a[0].equals("userId")?11L:a[0].equals("authenticated")?true:null;
-            throw new AssertionError("unexpected session operation");
-        });
         return proxy(HttpServletRequest.class,(p,m,a)->{
-            if(m.getName().equals("getSession"))return session;
+            if(m.getName().equals("getUserPrincipal"))return com.app.security.TestLogin.of(11L);
             throw new AssertionError("unexpected request operation");
         });
     }

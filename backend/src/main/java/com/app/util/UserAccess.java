@@ -3,23 +3,21 @@ package com.app.util;
 import jakarta.servlet.http.HttpServletRequest;
 import com.app.domain.User;
 import com.app.mapper.UserMapper;
+import com.app.security.LoginUser;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** 서버 세션으로 본인을 확인하고, 약·일정 관리는 같은 가족에게만 위임합니다. */
+/** Spring Security의 로그인 정보로 본인을 확인하고, 약·일정 관리는 같은 가족에게만 위임합니다. */
 @Component
 public class UserAccess {
     private final UserMapper users;
     public UserAccess(UserMapper users) { this.users = users; }
 
     public long currentUser(HttpServletRequest request) {
-        var session = request == null ? null : request.getSession(false);
-        Object value = session == null ? null : session.getAttribute("userId");
-        if (session == null || !Boolean.TRUE.equals(session.getAttribute("authenticated"))
-                || !(value instanceof Number) || ((Number)value).longValue() <= 0)
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
-        return ((Number)value).longValue();
+        Long userId = LoginUser.idFrom(request);
+        if (userId == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다.");
+        return userId;
     }
 
     public long selfUser(HttpServletRequest request, Long requested, String username) {

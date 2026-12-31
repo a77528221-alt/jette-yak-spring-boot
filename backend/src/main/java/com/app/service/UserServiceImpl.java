@@ -3,8 +3,9 @@ package com.app.service;
 import com.app.domain.User;
 import com.app.dto.SignupRequest;
 import com.app.mapper.UserMapper;
-import com.app.util.PasswordUtil;
+import com.app.security.PasswordConfig;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import javax.sql.DataSource;
@@ -30,6 +31,9 @@ public class UserServiceImpl implements UserService {
 
     @Autowired
     private UserMapper userMapper;
+
+    @Autowired
+    private PasswordEncoder passwordEncoder;
 
     @Autowired
     private EmailVerificationService emailVerificationService;
@@ -61,6 +65,13 @@ public class UserServiceImpl implements UserService {
         validateEmailFormat(request.getEmail());
         validateNicknameFormat(request.getNickname());
 
+        if (request.getPassword() == null || request.getPassword().isBlank()) {
+            throw new IllegalArgumentException("비밀번호를 입력해 주세요.");
+        }
+        if (!PasswordConfig.fits(request.getPassword())) {
+            throw new IllegalArgumentException(PasswordConfig.TOO_LONG);
+        }
+
         if (!isLoginIdAvailable(request.getLoginId())) {
             throw new IllegalStateException("이미 사용 중인 아이디입니다.");
         }
@@ -76,7 +87,7 @@ public class UserServiceImpl implements UserService {
 
         User user = new User();
         user.setLoginId(request.getLoginId());
-        user.setPasswordHash(PasswordUtil.sha256(request.getPassword()));
+        user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
         user.setEmail(request.getEmail());
         user.setNickname(request.getNickname());
         user.setSex(request.getSex());

@@ -55,8 +55,7 @@ public class ChatController {
 
     @PostMapping(value = "/api/chat", consumes = "application/json", produces = "application/json")
     public ResponseEntity<Map<String, Object>> chat(@RequestBody MedicationChatRequest request, jakarta.servlet.http.HttpServletRequest http) {
-        var session=http.getSession(false);var value=session==null?null:session.getAttribute("userId");
-        var response=chatForUser(request,value instanceof Long && (Long)value>0?(Long)value:null);
+        var response=chatForUser(request,com.app.security.LoginUser.idFrom(http));
         return ResponseEntity.status(response.getStatusCode()).header("Cache-Control","no-store").body(response.getBody());
     }
     public ResponseEntity<Map<String,Object>> chat(MedicationChatRequest request) { return chatForUser(request,null); }
@@ -138,7 +137,6 @@ public class ChatController {
     }
 
     private static Long authenticatedUser(jakarta.servlet.http.HttpServletRequest request){
-        var session=request.getSession(false);Object value=session==null?null:session.getAttribute("userId");
-        return value instanceof Long&&(Long)value>0?(Long)value:null;
+        return com.app.security.LoginUser.idFrom(request);
     }
 }

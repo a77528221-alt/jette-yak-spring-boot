@@ -151,12 +151,12 @@ public class PushSubscriptionService {
     public void removeForSession(HttpServletRequest request) {
         HttpSession session = request.getSession(false);
         if (session == null) return;
-        Object userId = session.getAttribute("userId");
-        if (!(userId instanceof Number)) return;
+        Long userId = com.app.security.LoginUser.idFrom(request);
+        if (userId == null) return;
         synchronized (session) {
             session.setAttribute(SESSION_CLOSED, true);
             try {
-                for (String hash : new ArrayList<>(sessionEndpoints(session))) dao.removeOwned(((Number) userId).longValue(), hash);
+                for (String hash : new ArrayList<>(sessionEndpoints(session))) dao.removeOwned(userId, hash);
             } catch (DataAccessException unavailable) {
                 session.removeAttribute(SESSION_CLOSED);
                 databaseUnavailable();
